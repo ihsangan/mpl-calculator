@@ -1,6 +1,6 @@
 /
-  #Link: <https://res.cloudinary.com>; rel=preconnect; crossorigin
-  Link: </cf-fonts/v/geist/5.3.0/latin/wght/normal.woff2>; rel="preload"; as="font"; type="font/woff2"; crossorigin
+  # The geist font is bundled into /assets by Vite and imported from the CSS,
+  # so there is nothing to preload from a separate path.
   ! access-control-allow-origin
 /assets/*
   Cache-Control: public, max-age=2592000
