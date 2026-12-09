@@ -1,0 +1,11 @@
+/** Bindings the Worker needs. Mirrors what `wrangler types` generates. */
+export interface Env {
+  /** D1 database holding `leagues` + `matches`. */
+  DB: D1Database
+  /** Static assets built by Vite (`./dist`). */
+  ASSETS: Fetcher
+  /** Liquipedia OpenAPI key. Set with `wrangler secret put`. */
+  LIQUIPEDIA_API_KEY: string
+  /** Bearer token guarding `POST /api/sync`. Set with `wrangler secret put`. */
+  SYNC_TOKEN?: string
+}

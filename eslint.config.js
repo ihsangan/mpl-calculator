@@ -26,4 +26,14 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // The Worker runs on workerd, not in a browser: `window`/`localStorage`
+    // must not type-check as globals there.
+    files: ['worker/**/*.ts'],
+    languageOptions: { globals: globals.worker },
+  },
+  {
+    files: ['scripts/**/*.ts'],
+    languageOptions: { globals: globals.node },
+  },
 ])

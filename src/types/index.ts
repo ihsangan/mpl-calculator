@@ -44,14 +44,27 @@ export interface Probability {
   worstRank: number
 }
 
-export interface LeagueConfig {
+/** Static per-league config: teams and scoring rules, no match data. */
+export interface LeagueMeta {
   id: string
   name: string
+  teams: Team[]
+  pointSystem?: "standard" | "three_point"
+}
+
+/** Schedule payload served by `GET /api/schedules`. */
+export interface ScheduleJson {
+  LEAGUE_NAME: string
+  CURRENT_WEEK: number
+  LAST_UPDATED: string
+  ALL_MATCHES: Match[]
+}
+
+/** Static config joined with the schedule fetched from the API. */
+export interface LeagueConfig extends LeagueMeta {
   leagueName: string
   currentWeek: number
   allMatches: Match[]
-  teams: Team[]
-  pointSystem?: "standard" | "three_point"
 }
 
 export interface ExportData {

@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react"
 import { LEAGUES } from "./leagues"
-import type { Match } from "./types"
+import type { LeagueConfig, Match, ScheduleJson } from "./types"
 import {
   calculateStandings,
   getWeekFromId,
@@ -9,6 +9,7 @@ import {
 import { loadEloEngine, type SimulationMode } from "./lib/simulation"
 import { useSimulation } from "./hooks/use-simulation"
 import { useLiquipediaSync } from "./hooks/use-liquipedia-sync"
+import { useSchedules } from "./hooks/use-schedules"
 import { useTheme } from "./components/theme-provider"
 import { Header } from "./components/header"
 import { Footer } from "./components/footer"
@@ -17,6 +18,7 @@ import { ProbabilitiesCard } from "./components/probabilities/probabilities-card
 import { RankScenariosCard } from "./components/probabilities/rank-scenarios-card"
 import { ScheduleEditor } from "./components/schedule/schedule-editor"
 import { NextMatchCard } from "./components/schedule/next-match-card"
+import { Button } from "./components/ui/button"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +30,8 @@ import {
   AlertDialogTitle,
 } from "./components/ui/alert-dialog"
 
+const EMPTY_MATCHES: Match[] = []
+
 // Parse league ID from URL pathname (e.g. "/ph" → "PH")
 const getLeagueFromUrl = (): string | null => {
   const slug = window.location.pathname.replace(/^\/+|\/+$/g, "").toUpperCase()
@@ -38,12 +42,15 @@ const getLeagueFromUrl = (): string | null => {
 // league's current week. Shared by initial load, back/forward navigation, and
 // the league switcher so all three paths restore the same value instead of
 // clobbering the saved week with currentWeek.
-const getSavedWeek = (leagueId: string): number | "ALL" => {
+const getSavedWeek = (
+  leagueId: string,
+  currentWeek: number
+): number | "ALL" => {
   const saved = localStorage.getItem(`mpl-week-${leagueId}`)
   if (saved === "ALL") return "ALL"
   const parsed = saved ? parseInt(saved, 10) : NaN
   if (!isNaN(parsed) && parsed >= 1) return parsed
-  return LEAGUES[leagueId]?.currentWeek ?? 1
+  return currentWeek
 }
 
 export default function App() {
@@ -55,16 +62,40 @@ export default function App() {
     const saved = localStorage.getItem("mpl-league")
     return saved && LEAGUES[saved] ? saved : "ID"
   })
-  const currentLeague = LEAGUES[selectedLeague] ?? LEAGUES.ID
 
-  const [matches, setMatches] = useState<Match[]>(() =>
-    JSON.parse(JSON.stringify(currentLeague.allMatches))
-  )
+  const { schedules, status, error, reload } = useSchedules()
+
+  // Static config (teams, point system) joined with the schedule loaded from
+  // the Worker API. The schedule fields fall back to empty values while the
+  // fetch is in flight so the hooks below can be called unconditionally.
+  const currentLeague = useMemo<LeagueConfig>(() => {
+    const meta = LEAGUES[selectedLeague] ?? LEAGUES.ID
+    const schedule: ScheduleJson | undefined = schedules?.[selectedLeague]
+    return {
+      ...meta,
+      leagueName: schedule?.LEAGUE_NAME ?? meta.name,
+      currentWeek: schedule?.CURRENT_WEEK ?? 1,
+      allMatches: schedule?.ALL_MATCHES ?? EMPTY_MATCHES,
+    }
+  }, [selectedLeague, schedules])
+
+  const [matches, setMatches] = useState<Match[]>([])
   const [selectedWeek, setSelectedWeek] = useState<number | "ALL">(() =>
     // Week is remembered per league, so switching leagues does not carry one
     // league's week selection into another.
-    getSavedWeek(selectedLeague)
+    getSavedWeek(selectedLeague, 1)
   )
+
+  // Adopt the baseline whenever a league's schedule arrives or the league
+  // changes. Tracked by array identity so an ordinary re-render (or a score
+  // edit) does not reset the user's what-if scenario.
+  const appliedBaselineRef = useRef<Match[] | null>(null)
+  useEffect(() => {
+    if (appliedBaselineRef.current === currentLeague.allMatches) return
+    appliedBaselineRef.current = currentLeague.allMatches
+    setMatches(JSON.parse(JSON.stringify(currentLeague.allMatches)))
+    setSelectedWeek(getSavedWeek(selectedLeague, currentLeague.currentWeek))
+  }, [currentLeague, selectedLeague])
 
   const [iterations, setIterations] = useState(() => {
     const params = new URLSearchParams(window.location.search)
@@ -148,6 +179,9 @@ export default function App() {
   // sync merge is not misreported as a score change (and vice versa).
   const hasScoreChanges = useMemo(() => {
     const initial = currentLeague.allMatches
+    // No schedule yet (loading or failed fetch): nothing to compare against,
+    // and reporting "changed" would silently stage every sync update.
+    if (initial.length === 0) return false
     if (matches.length !== initial.length) return true
 
     const baseline = new Map(initial.map((m) => [m.id, m]))
@@ -188,17 +222,17 @@ export default function App() {
         if (!league) return
         resetSync()
         setSelectedLeague(fromUrl)
-        setMatches(JSON.parse(JSON.stringify(league.allMatches)))
 
         // Restore the week the user last viewed for this league, mirroring the
         // initial-load behaviour instead of always snapping to currentWeek.
-        setSelectedWeek(getSavedWeek(fromUrl))
+        const schedule = schedules?.[fromUrl]
+        setSelectedWeek(getSavedWeek(fromUrl, schedule?.CURRENT_WEEK ?? 1))
       }
     }
 
     window.addEventListener("popstate", handlePopState)
     return () => window.removeEventListener("popstate", handlePopState)
-  }, [selectedLeague, resetSync])
+  }, [selectedLeague, resetSync, schedules])
 
   // Check if all matches are unplayed
   const allMatchesUnplayed = useMemo(() => {
@@ -238,10 +272,11 @@ export default function App() {
     if (!league) return
     resetSync()
     setSelectedLeague(leagueId)
-    setMatches(JSON.parse(JSON.stringify(league.allMatches)))
     // Restore this league's own saved week instead of snapping to currentWeek,
     // which would overwrite the saved value via the persistence effect.
-    setSelectedWeek(getSavedWeek(leagueId))
+    setSelectedWeek(
+      getSavedWeek(leagueId, schedules?.[leagueId]?.CURRENT_WEEK ?? 1)
+    )
     // Push new URL so browser history tracks league switches
     window.history.pushState(null, "", `/${leagueId.toLowerCase()}`)
   }
@@ -345,95 +380,112 @@ export default function App() {
           onSyncNow={() => syncNow()}
         />
 
-        <main className="grid grid-cols-1 gap-8 xl:grid-cols-12">
-          {/* Left Column: Standings & Probabilities */}
-          <div className="space-y-8 xl:col-span-7">
-            <StandingsTable
-              standings={standings}
-              teams={currentLeague.teams}
-              probabilities={probabilities}
-              resolvedTheme={resolvedTheme}
-              leagueName={currentLeague.leagueName}
-              pointSystem={currentLeague.pointSystem}
-            />
+        {status === "error" ? (
+          <main className="flex flex-col items-center gap-3 rounded-xl border p-10 text-center">
+            <h2 className="text-lg font-semibold">Could not load schedules</h2>
+            <p className="max-w-md text-sm text-muted-foreground">
+              {error ?? "The schedule API is unreachable."}
+            </p>
+            <Button type="button" onClick={reload}>
+              Retry
+            </Button>
+          </main>
+        ) : status === "loading" ? (
+          <main className="flex flex-col items-center gap-3 rounded-xl border p-10 text-center">
+            <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            <p className="text-sm text-muted-foreground">Loading schedules…</p>
+          </main>
+        ) : (
+          <main className="grid grid-cols-1 gap-8 xl:grid-cols-12">
+            {/* Left Column: Standings & Probabilities */}
+            <div className="space-y-8 xl:col-span-7">
+              <StandingsTable
+                standings={standings}
+                teams={currentLeague.teams}
+                probabilities={probabilities}
+                resolvedTheme={resolvedTheme}
+                leagueName={currentLeague.leagueName}
+                pointSystem={currentLeague.pointSystem}
+              />
 
-            <ProbabilitiesCard
-              standings={standings}
-              teams={currentLeague.teams}
-              probabilities={probabilities}
-              isSimulating={isSimulating}
-              iterations={iterations}
-              iterationsInput={iterationsInput}
-              simulationMode={simulationMode}
-              teamElos={teamElos}
-              onSimulationModeChange={setSimulationMode}
-              onIterationsInputChange={setIterationsInput}
-              onSimulate={handleSimulate}
-              resolvedTheme={resolvedTheme}
-              leagueName={currentLeague.leagueName}
-            />
+              <ProbabilitiesCard
+                standings={standings}
+                teams={currentLeague.teams}
+                probabilities={probabilities}
+                isSimulating={isSimulating}
+                iterations={iterations}
+                iterationsInput={iterationsInput}
+                simulationMode={simulationMode}
+                teamElos={teamElos}
+                onSimulationModeChange={setSimulationMode}
+                onIterationsInputChange={setIterationsInput}
+                onSimulate={handleSimulate}
+                resolvedTheme={resolvedTheme}
+                leagueName={currentLeague.leagueName}
+              />
 
-            <RankScenariosCard
-              standings={standings}
-              teams={currentLeague.teams}
-              probabilities={probabilities}
-              isSimulating={isSimulating}
-              resolvedTheme={resolvedTheme}
-              leagueName={currentLeague.leagueName}
-              pointSystem={currentLeague.pointSystem}
-            />
-          </div>
+              <RankScenariosCard
+                standings={standings}
+                teams={currentLeague.teams}
+                probabilities={probabilities}
+                isSimulating={isSimulating}
+                resolvedTheme={resolvedTheme}
+                leagueName={currentLeague.leagueName}
+                pointSystem={currentLeague.pointSystem}
+              />
+            </div>
 
-          {/* Right Column: Next Match Countdown & Interactive Schedule Editor */}
-          <div className="space-y-6 xl:col-span-5">
-            <NextMatchCard
-              matches={matches}
-              teams={currentLeague.teams}
-              resolvedTheme={resolvedTheme}
-            />
+            {/* Right Column: Next Match Countdown & Interactive Schedule Editor */}
+            <div className="space-y-6 xl:col-span-5">
+              <NextMatchCard
+                matches={matches}
+                teams={currentLeague.teams}
+                resolvedTheme={resolvedTheme}
+              />
 
-            <ScheduleEditor
-              leagueId={selectedLeague}
-              matches={matches}
-              teams={currentLeague.teams}
-              selectedWeek={selectedWeek}
-              hasScoreChanges={hasScoreChanges}
-              allMatchesUnplayed={allMatchesUnplayed}
-              resolvedTheme={resolvedTheme}
-              isSyncing={isSyncing}
-              syncStatus={syncStatus}
-              syncMessage={syncMessage}
-              lastSyncTime={lastSyncTime}
-              autoSyncInterval={autoSyncInterval}
-              pendingUpdate={pendingUpdate}
-              iterations={iterations}
-              onWeekChange={setSelectedWeek}
-              onScoreChange={handleScoreChange}
-              onResetToDefault={handleResetToDefault}
-              onResetAll={handleResetAllMatches}
-              onResetWeek={handleResetSelectedWeek}
-              onLoadMatches={handleLoadMatches}
-              onLoadIterations={(val) => {
-                // Imported files carry arbitrary values; apply the same
-                // 100–1,000,000 bounds and confirmation gate as manual input.
-                const raw = Number(val)
-                const clamped = Number.isFinite(raw)
-                  ? Math.max(100, Math.min(Math.floor(raw), 1000000))
-                  : 1000
-                if (clamped > 100000) {
-                  setHighIterationsPrompt(clamped)
-                  return
-                }
-                setIterations(clamped)
-                setIterationsInput(String(clamped))
-              }}
-              onSyncNow={syncNow}
-              onAutoSyncIntervalChange={setAutoSyncInterval}
-              onApplyPendingUpdate={applyPendingUpdate}
-              onDismissPendingUpdate={dismissPendingUpdate}
-            />
-          </div>
-        </main>
+              <ScheduleEditor
+                leagueId={selectedLeague}
+                matches={matches}
+                teams={currentLeague.teams}
+                selectedWeek={selectedWeek}
+                hasScoreChanges={hasScoreChanges}
+                allMatchesUnplayed={allMatchesUnplayed}
+                resolvedTheme={resolvedTheme}
+                isSyncing={isSyncing}
+                syncStatus={syncStatus}
+                syncMessage={syncMessage}
+                lastSyncTime={lastSyncTime}
+                autoSyncInterval={autoSyncInterval}
+                pendingUpdate={pendingUpdate}
+                iterations={iterations}
+                onWeekChange={setSelectedWeek}
+                onScoreChange={handleScoreChange}
+                onResetToDefault={handleResetToDefault}
+                onResetAll={handleResetAllMatches}
+                onResetWeek={handleResetSelectedWeek}
+                onLoadMatches={handleLoadMatches}
+                onLoadIterations={(val) => {
+                  // Imported files carry arbitrary values; apply the same
+                  // 100–1,000,000 bounds and confirmation gate as manual input.
+                  const raw = Number(val)
+                  const clamped = Number.isFinite(raw)
+                    ? Math.max(100, Math.min(Math.floor(raw), 1000000))
+                    : 1000
+                  if (clamped > 100000) {
+                    setHighIterationsPrompt(clamped)
+                    return
+                  }
+                  setIterations(clamped)
+                  setIterationsInput(String(clamped))
+                }}
+                onSyncNow={syncNow}
+                onAutoSyncIntervalChange={setAutoSyncInterval}
+                onApplyPendingUpdate={applyPendingUpdate}
+                onDismissPendingUpdate={dismissPendingUpdate}
+              />
+            </div>
+          </main>
+        )}
 
         {/* Attribution Footer */}
         <Footer />

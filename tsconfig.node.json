@@ -22,5 +22,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["vite.config.ts", "liquipedia.ts"]
+  "include": ["vite.config.ts", "scripts/trigger-sync.ts"]
 }

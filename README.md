@@ -19,30 +19,30 @@ Supports **MPL Indonesia**, **MPL Philippines**, **MPL Malaysia**, and **MCC (EE
 - **Tiebreaker System** — Standings are resolved using official MPL tiebreakers: 1. Match wins → 2. Game differential → 3. Head-to-head match wins → 4. Head-to-head game differential.
 - **Save as Image** — Export standings and probability tables as PNG images with compact, mobile-friendly rendering.
 - **Dark / Light Theme** — System-aware theme toggle with smooth transitions.
-- **Liquipedia Auto-Sync** — Automated sync script fetches match schedules, dates, and scores from [Liquipedia](https://liquipedia.net/mobilelegends/) via the OpenAPI v3 and updates local JSON data files.
+- **Liquipedia Auto-Sync** — A Cloudflare Worker cron trigger fetches match schedules, dates, and scores from [Liquipedia](https://liquipedia.net/mobilelegends/) via the OpenAPI v3 and stores them in Cloudflare D1. No committed data files, no CI commits.
 
 ## Tech Stack
 
-| Layer        | Technology                                     |
-| :----------- | :--------------------------------------------- |
-| Framework    | React 19 + TypeScript                          |
-| Build        | Vite 7                                         |
-| Styling      | Tailwind CSS 4                                 |
-| UI           | shadcn/ui (Radix UI primitives)                |
-| Concurrency  | Web Worker (`simulation.worker.ts`)            |
-| Image Export | html2canvas-pro (lazy-loaded)                  |
-| Data Sync    | Liquipedia OpenAPI v3 (`liquipedia.ts`)        |
-| CI/CD        | GitHub Actions (CI on push/PR + scheduled sync) |
-| Deployment   | Cloudflare Pages                               |
+| Layer        | Technology                                      |
+| :----------- | :---------------------------------------------- |
+| Framework    | React 19 + TypeScript                           |
+| Build        | Vite 7                                          |
+| Styling      | Tailwind CSS 4                                  |
+| UI           | shadcn/ui (Radix UI primitives)                 |
+| Concurrency  | Web Worker (`simulation.worker.ts`)             |
+| Image Export | html2canvas-pro (lazy-loaded)                   |
+| API + Data   | Cloudflare Worker + D1 (`worker/`)              |
+| Data Sync    | Liquipedia OpenAPI v3 via Worker cron trigger   |
+| CI/CD        | GitHub Actions (verify on push/PR, deploy main) |
+| Deployment   | Cloudflare Workers (static assets)              |
 
 ## Project Structure
 
 ```
 ├── src/
 │   ├── App.tsx                    # Main application with routing and state
-│   ├── leagues.ts                 # League configuration (ID, PH, MY, MCC)
+│   ├── leagues.ts                 # Static league config (ID, PH, MY, MCC)
 │   ├── teams.ts                   # Team definitions with logos
-│   ├── schedule-{id,ph,my,mcc}.json # Match schedule, dates, and score data
 │   ├── components/
 │   │   ├── header.tsx             # League selector and theme toggle
 │   │   ├── footer.tsx             # Liquipedia attribution
@@ -51,22 +51,31 @@ Supports **MPL Indonesia**, **MPL Philippines**, **MPL Malaysia**, and **MCC (EE
 │   │   ├── schedule/              # Schedule editor, match cards, and next match countdown
 │   │   └── ui/                    # shadcn/ui base components
 │   ├── hooks/
+│   │   ├── use-schedules.ts       # Loads schedules from GET /api/schedules
 │   │   ├── use-simulation.ts      # Web Worker simulation hook (debouncing + cancellation)
+│   │   ├── use-liquipedia-sync.ts # In-app MediaWiki sync (poll/abort/pending-merge)
 │   │   └── use-save-as-image.ts   # Image export hook (html2canvas-pro)
 │   ├── lib/
 │   │   ├── standings.ts           # Standings calculation engine & tiebreakers
 │   │   ├── simulation.ts          # Monte Carlo simulation engine (Standard & ELO)
 │   │   ├── elo.ts                 # Dynamic ELO calculation & Bo3 Bernoulli simulation
+│   │   ├── mediawiki.ts           # MediaWiki wikitext parser for the in-app sync
 │   │   └── date-utils.ts          # Localized date/time & live countdown utilities
 │   ├── workers/
 │   │   └── simulation.worker.ts   # Background Web Worker for Monte Carlo computation
 │   └── types/
 │       └── index.ts               # Shared TypeScript interfaces
-├── liquipedia.ts                  # Liquipedia OpenAPI sync script
-├── sync-mediawiki.ts / .py        # Legacy MediaWiki sync (local dev fallback)
+├── worker/
+│   ├── index.ts                   # Worker entry: /api routes + cron trigger
+│   ├── parse.ts                   # Liquipedia OpenAPI parsing (pure, no node:*)
+│   ├── sync.ts                    # Fetch → build → replace per league
+│   └── db.ts                      # D1 reads and atomic league replace
+├── migrations/
+│   └── 0001_init.sql              # leagues + matches tables
+├── scripts/trigger-sync.ts         # `pnpm sync` → POST /api/sync
+├── wrangler.jsonc                  # Worker, assets, D1 binding, cron
 └── .github/workflows/
-    ├── ci.yml                     # Type check, lint, and build on push/PR
-    └── sync.yml                   # Scheduled Liquipedia data sync
+    └── ci.yml                     # Verify on push/PR, deploy on main
 ```
 
 ## Getting Started
@@ -82,8 +91,11 @@ Supports **MPL Indonesia**, **MPL Philippines**, **MPL Malaysia**, and **MCC (EE
 # Install dependencies
 pnpm install
 
-# Start development server
+# Start the UI dev server (proxies /api to 127.0.0.1:8787)
 pnpm dev
+
+# Start the Worker API + D1 in a second terminal
+pnpm dev:api
 
 # Type check
 pnpm typecheck
@@ -98,80 +110,73 @@ pnpm build
 BUILD_SOURCEMAP=true pnpm build
 ```
 
+Schedules are fetched from `GET /api/schedules` at runtime, so the UI needs the
+Worker running. `pnpm dev` alone shows the retry screen.
+
 ## Data Sync
 
-Match schedules, dates, and scores are sourced directly from the official [Liquipedia OpenAPI v3](https://api.liquipedia.net/) (JSON API) and stored in `src/schedule-{id,ph,my,mcc}.json`. The sync script fetches configured leagues in a single batch request using `OR` conditions, normalizes team names, extracts match timestamps, and updates the JSON files with the latest results.
+Match schedules, dates, and scores are sourced from the official
+[Liquipedia OpenAPI v3](https://api.liquipedia.net/) (JSON API) and stored in
+Cloudflare D1. There are no committed data files.
 
-### Environment Variable
+A Cloudflare Worker cron trigger (`19 9,11,13,15 * * 0,5,6` in `wrangler.jsonc`)
+fetches all four league pages in a single batch request using `OR` conditions,
+normalizes team names, and replaces each league's rows in D1 atomically.
 
-Set your Liquipedia API key in a `.env` file:
+### Environment Variables
 
-```env
-LIQUIPEDIA_API_KEY=your_api_key_here
+| Variable              | Where                        | Purpose                              |
+| :-------------------- | :--------------------------- | :----------------------------------- |
+| `LIQUIPEDIA_API_KEY`  | Worker secret                | Liquipedia OpenAPI access            |
+| `SYNC_TOKEN`          | Worker secret                | Bearer token for `POST /api/sync`    |
+| `SYNC_URL`, `SYNC_TOKEN` | local `.env`, used by `pnpm sync` | Manual trigger from a terminal |
+
+```bash
+npx --yes wrangler@4.171.1 secret put LIQUIPEDIA_API_KEY
+npx --yes wrangler@4.171.1 secret put SYNC_TOKEN
 ```
 
 ### Manual Sync
 
 ```bash
-# Sync all leagues
+# Triggers POST /api/sync on SYNC_URL with SYNC_TOKEN
 pnpm sync
-
-# Sync a specific league
-pnpm sync --league id
-pnpm sync --league ph
-pnpm sync --league my
-pnpm sync --league mcc
-
-# Sync with custom API key
-pnpm sync --apikey your_api_key_here
-
-# Run silently without console output
-pnpm sync --silent
-
-# Preview without writing files
-pnpm sync --dry-run
-
-# Sync from a local response JSON file
-pnpm sync --file match.json --league id
-
-# Sync and auto commit + push
-pnpm sync --push
 ```
 
-> `--file` requires an explicit `--league <id|ph|my|mcc>`, because a saved API
-> response contains the matches of a single league page.
+Output lists each league's match count and detected current week.
 
-### Legacy MediaWiki Sync (local development fallback)
+### API
 
-`sync-mediawiki.ts` and `sync-mediawiki.py` are kept for local development when
-you do not have access to the Liquipedia **LPDB / OpenAPI v3** (for example, no
-API key). They scrape the public MediaWiki `api.php` endpoint instead, which
-needs no credentials. They are not wired into any npm script or CI workflow —
-run them directly with `node sync-mediawiki.ts`. The CLI (`liquipedia.ts`) is
-the supported path for normal development and for CI.
+| Method | Path                     | Notes                                         |
+| :----- | :----------------------- | :-------------------------------------------- |
+| `GET`  | `/api/schedules`         | All leagues, keyed `ID`/`PH`/`MY`/`MCC`        |
+| `GET`  | `/api/schedules/:league` | One league (`id`, `ph`, `my`, `mcc`)           |
+| `POST` | `/api/sync`              | Refresh from Liquipedia (Bearer `SYNC_TOKEN`)  |
+| `GET`  | `/api/health`            | `{ ok, leagues }`                             |
 
-Note that `src/lib/mediawiki.ts` is a *separate* browser-side implementation
-used by the in-app "Live Sync" button; it also talks to `api.php` and has its
-own `TEAM_MAP`.
+### In-app Live Sync
 
-### Automated Sync (GitHub Actions)
+The **Live Sync** button in the schedule editor scrapes the public MediaWiki
+`api.php` wikitext (`src/lib/mediawiki.ts` + `src/hooks/use-liquipedia-sync.ts`)
+and is independent of the Worker's OpenAPI sync. It has its own `TEAM_MAP` and
+stages changes in `pendingUpdate` when the user has unsaved score edits.
 
-A [workflow](.github/workflows/sync.yml) runs on a cron schedule during match days (Fridays, Saturdays, and Sundays) and can also be triggered manually via `workflow_dispatch`.
-
-Make sure to add `LIQUIPEDIA_API_KEY` to your repository secrets (**Settings → Secrets and variables → Actions → Repository secrets**).
-
-### Continuous Integration
+### Deployment
 
 A [CI workflow](.github/workflows/ci.yml) runs `pnpm typecheck`, `pnpm lint`, and
-`pnpm build` on every push to `main`/`dev` and on every pull request. There is no
-test runner, so these three commands are the verification gate.
+`pnpm build` on every push to `main`/`dev` and on every pull request. On `main`
+it then applies the D1 migrations and runs `npx wrangler deploy`.
+
+Required repository secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts + D1 edit),
+`CLOUDFLARE_ACCOUNT_ID`, plus the Worker secrets above.
 
 ### Sync Rules
 
 - Only **completed Bo3 matches** (where one team has reached 2 wins) are recorded. In-progress matches (`1-0`, `0-1`, `1-1`) remain `0-0` until decided.
 - Match date and time are parsed in ISO UTC format and stored on each match object.
-- `LAST_UPDATED` is set to the latest match timestamp, or current UTC time.
-- `CURRENT_WEEK` is auto-detected as the first week containing unplayed matches. Once every match is played, it falls back to the final week of the schedule.
+- `LAST_UPDATED` is set to the latest played match timestamp, or the previous value, or current UTC time.
+- `CURRENT_WEEK` is auto-detected as the first week containing an unplayed non-postponed match. Once every match is played, it falls back to the final week of the schedule.
+- Unplayed matches dated more than 7 days from their week's median date are marked `postponed` and skipped when detecting the current week.
 - Live sync verifies that a match ID still refers to the same fixture before applying a score. IDs are positional (`w{week}d{day}m{index}`), so if upstream reorders or reschedules matches the sync reports a conflict and applies nothing, rather than crediting a score to the wrong teams.
 
 ## License
