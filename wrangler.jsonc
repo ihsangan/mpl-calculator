@@ -19,7 +19,9 @@
     }
   ],
   "triggers": {
-    "crons": ["19 9,11,13,15 * * 0,5,6"]
+    // Cloudflare numbers weekdays 1-7 with 1 = Sunday (not POSIX 0-6), so
+    // match days are 1 (Sun), 6 (Fri), 7 (Sat).
+    "crons": ["19 9,11,13,15 * * 1,6,7"]
   },
   "observability": {
     "enabled": true
