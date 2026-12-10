@@ -1,9 +1,7 @@
 /
-  # Preload the Cloudflare Fonts copy of geist. The Cloudflare Fonts zone
-  # setting is on for both custom domains, and the @font-face below still lists
-  # the /assets woff2 Vite bundles as a fallback for hosts that serve no font
-  # (workers.dev, local dev).
-  Link: </cf-fonts/v/geist/5.3.0/latin/wght/normal.woff2>; rel="preload"; as="font"; type="font/woff2"; crossorigin
+  # Cloudflare Fonts (on for both custom domains) serves /cf-fonts and injects
+  # its own preload, so there is nothing to preload here. Adding one would
+  # duplicate the header on those zones and request a 404 on workers.dev.
   ! access-control-allow-origin
 /assets/*
   Cache-Control: public, max-age=2592000
