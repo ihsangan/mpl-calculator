@@ -40,7 +40,9 @@ export function useSchedules(): UseSchedulesReturn {
 
     const load = async () => {
       try {
-        const response = await fetch("/api/schedules", {
+        // Same URL as the `<link rel="preload" as="fetch">` in `_headers`, so
+        // the browser reuses that response instead of fetching twice.
+        const response = await fetch("/api/schedule", {
           signal: controller.signal,
           headers: { Accept: "application/json" },
         })

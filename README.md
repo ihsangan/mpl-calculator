@@ -51,7 +51,7 @@ Supports **MPL Indonesia**, **MPL Philippines**, **MPL Malaysia**, and **MCC (EE
 │   │   ├── schedule/              # Schedule editor, match cards, and next match countdown
 │   │   └── ui/                    # shadcn/ui base components
 │   ├── hooks/
-│   │   ├── use-schedules.ts       # Loads schedules from GET /api/schedules
+│   │   ├── use-schedules.ts       # Loads schedules from GET /api/schedule
 │   │   ├── use-simulation.ts      # Web Worker simulation hook (debouncing + cancellation)
 │   │   ├── use-liquipedia-sync.ts # In-app MediaWiki sync (poll/abort/pending-merge)
 │   │   └── use-save-as-image.ts   # Image export hook (html2canvas-pro)
@@ -110,7 +110,7 @@ pnpm build
 BUILD_SOURCEMAP=true pnpm build
 ```
 
-Schedules are fetched from `GET /api/schedules` at runtime, so the UI needs the
+Schedules are fetched from `GET /api/schedule` at runtime, so the UI needs the
 Worker running. `pnpm dev` alone shows the retry screen.
 
 ## Data Sync
@@ -125,11 +125,11 @@ normalizes team names, and replaces each league's rows in D1 atomically.
 
 ### Environment Variables
 
-| Variable              | Where                        | Purpose                              |
-| :-------------------- | :--------------------------- | :----------------------------------- |
-| `LIQUIPEDIA_API_KEY`  | Worker secret                | Liquipedia OpenAPI access            |
-| `SYNC_TOKEN`          | Worker secret                | Bearer token for `POST /api/sync`    |
-| `SYNC_URL`, `SYNC_TOKEN` | local `.env`, used by `pnpm sync` | Manual trigger from a terminal |
+| Variable                 | Where                             | Purpose                           |
+| :----------------------- | :-------------------------------- | :-------------------------------- |
+| `LIQUIPEDIA_API_KEY`     | Worker secret                     | Liquipedia OpenAPI access         |
+| `SYNC_TOKEN`             | Worker secret                     | Bearer token for `POST /api/sync` |
+| `SYNC_URL`, `SYNC_TOKEN` | local `.env`, used by `pnpm sync` | Manual trigger from a terminal    |
 
 ```bash
 npx --yes wrangler@4.171.1 secret put LIQUIPEDIA_API_KEY
@@ -147,12 +147,21 @@ Output lists each league's match count and detected current week.
 
 ### API
 
-| Method | Path                     | Notes                                         |
-| :----- | :----------------------- | :-------------------------------------------- |
-| `GET`  | `/api/schedules`         | All leagues, keyed `ID`/`PH`/`MY`/`MCC`        |
-| `GET`  | `/api/schedules/:league` | One league (`id`, `ph`, `my`, `mcc`)           |
-| `POST` | `/api/sync`              | Refresh from Liquipedia (Bearer `SYNC_TOKEN`)  |
-| `GET`  | `/api/health`            | `{ ok, leagues }`                             |
+| Method | Path                    | Notes                                         |
+| :----- | :---------------------- | :-------------------------------------------- |
+| `GET`  | `/api/schedule`         | All leagues, keyed `ID`/`PH`/`MY`/`MCC`       |
+| `GET`  | `/api/schedule/:league` | One league (`id`, `ph`, `my`, `mcc`)          |
+| `POST` | `/api/sync`             | Refresh from Liquipedia (Bearer `SYNC_TOKEN`) |
+| `GET`  | `/api/health`           | `{ ok, leagues }`                             |
+
+`/api/schedules` (plural) is accepted as an alias of `/api/schedule` for older
+clients; both share one edge-cache entry.
+
+Schedule responses are cached at the Cloudflare edge for 5 minutes
+(`s-maxage=300`) via the Cache API, because Worker-generated responses are not
+cached by the CDN automatically. A sync (cron or `POST /api/sync`) purges every
+cached origin so fresh data is visible immediately, and `/api/schedule` is
+preloaded in `_headers` so the request starts with the HTML.
 
 ### In-app Live Sync
 
