@@ -23,11 +23,6 @@
     // match days are 1 (Sun), 6 (Fri), 7 (Sat).
     "crons": ["19 9,11,13,15 * * 1,6,7"]
   },
-  "vars": {
-    // Origins the cron handler purges from the edge cache; it has no request
-    // URL of its own. Keep in sync with the Worker's custom domains.
-    "CACHE_ORIGINS": "https://mpl.isan.eu.org,https://mpl.sanzlabs.net"
-  },
   "observability": {
     "enabled": true
   }

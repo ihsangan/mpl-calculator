@@ -8,9 +8,4 @@ export interface Env {
   LIQUIPEDIA_API_KEY: string
   /** Bearer token guarding `POST /api/sync`. Set with `wrangler secret put`. */
   SYNC_TOKEN?: string
-  /**
-   * Comma-separated origins the Worker serves, used to purge the edge cache
-   * from the cron handler, which has no request URL. See `wrangler.jsonc`.
-   */
-  CACHE_ORIGINS: string
 }

@@ -3,7 +3,7 @@
  * else, plus the cron trigger that refreshes the schedules from Liquipedia.
  */
 
-import { getAllSchedules, getSchedule } from "./db.ts"
+import { getAllSchedules, getSchedule, getScheduleVersion } from "./db.ts"
 import { LEAGUE_KEYS } from "./parse.ts"
 import { syncAll } from "./sync.ts"
 import type { Env } from "./env.ts"
@@ -31,8 +31,9 @@ function json(body: unknown, init: ResponseInit = {}): Response {
  * Cache API is used explicitly with a 5-minute TTL. Non-200 responses are
  * passed through and never stored.
  *
- * `key` is the cache key and is usually a fresh Request for the same URL, so
- * aliases and casing collapse onto one entry.
+ * `key` is the cache key: a Request for the normalised path plus a `v` query
+ * carrying the schedule version. A sync bumps that version, so every origin
+ * starts on fresh keys without needing to delete other zones' entries.
  */
 async function edgeCached(
   key: Request,
@@ -54,36 +55,6 @@ async function edgeCached(
   )
   ctx.waitUntil(cache.put(key, cacheable.clone()))
   return cacheable
-}
-
-/** Drop the cached schedule payloads so a sync shows up immediately. */
-async function purgeScheduleCache(origin: string): Promise<void> {
-  const cache = caches.default
-  await Promise.all(
-    ["/api/schedule", ...LEAGUE_KEYS.map((k) => `/api/schedule/${k}`)].map(
-      (path) => cache.delete(new Request(`${origin}${path}`, { method: "GET" }))
-    )
-  )
-}
-
-/**
- * Purge every hostname the Worker serves, plus the caller's own origin.
- *
- * The Cache API key includes the origin, so a sync triggered from one domain
- * would otherwise leave the others serving the previous schedule for the full
- * TTL.
- */
-async function purgeAllScheduleCaches(
-  env: Env,
-  callerOrigin?: string
-): Promise<void> {
-  const origins = new Set(
-    env.CACHE_ORIGINS.split(",")
-      .map((origin) => origin.trim())
-      .filter(Boolean)
-  )
-  if (callerOrigin) origins.add(callerOrigin)
-  await Promise.all([...origins].map((origin) => purgeScheduleCache(origin)))
 }
 
 function normalizeLeagueSlug(raw: string): string | null {
@@ -114,7 +85,7 @@ async function handleApi(
       return json({ error: "Method not allowed" }, { status: 405 })
     }
     return edgeCached(
-      new Request(`${url.origin}${path}`, { method: "GET" }),
+      new Request(`${url.origin}${path}?v=${await getScheduleVersion(env.DB)}`),
       ctx,
       async () => json(await getAllSchedules(env.DB))
     )
@@ -133,9 +104,9 @@ async function handleApi(
       )
     }
     return edgeCached(
-      // Key on the normalised slug so `/api/schedule/ID` and `/api/schedule/id`
-      // share one entry, which is the form `purgeScheduleCache` deletes.
-      new Request(`${url.origin}/api/schedule/${league}`, { method: "GET" }),
+      new Request(
+        `${url.origin}/api/schedule/${league}?v=${await getScheduleVersion(env.DB)}`
+      ),
       ctx,
       async () => {
         const schedule = await getSchedule(env.DB, league)
@@ -165,9 +136,9 @@ async function handleApi(
 
     try {
       const result = await syncAll(env)
-      // Fresh data is already stored; drop the stale edge copies so the next
-      // request does not serve up to five minutes of the previous schedule.
-      ctx.waitUntil(purgeAllScheduleCaches(env, url.origin))
+      // Storing the sync bumped `synced_at`, which is part of the cache key,
+      // so every origin now reads fresh entries. The old ones expire on their
+      // own after the TTL and are never served again.
       const failed = result.results.filter((r) => !r.ok)
       return json(result, { status: failed.length === 0 ? 200 : 207 })
     } catch (error) {
@@ -198,7 +169,7 @@ export default {
             console.error(`[sync] ${league.league} failed: ${league.error}`)
           }
         }
-        await purgeAllScheduleCaches(env)
+        // The sync bumped `synced_at`, which is part of the cache key.
       })
     )
   },

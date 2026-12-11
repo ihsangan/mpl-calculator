@@ -157,11 +157,11 @@ Output lists each league's match count and detected current week.
 `/api/schedules` (plural) is accepted as an alias of `/api/schedule` for older
 clients; both share one edge-cache entry.
 
-Schedule responses are cached at the Cloudflare edge for 5 minutes
-(`s-maxage=300`) via the Cache API, because Worker-generated responses are not
-cached by the CDN automatically. A sync (cron or `POST /api/sync`) purges every
-cached origin so fresh data is visible immediately, and `/api/schedule` is
-preloaded in `_headers` so the request starts with the HTML.
+Schedule responses are cached at the Cloudflare edge for 5 minutes via the Cache
+API, because Worker-generated responses are not cached by the CDN automatically.
+The cache key carries the schedule version (`MAX(synced_at)`), so a sync makes
+every origin read fresh entries immediately without deleting anything. The
+browser caches for 60 seconds, and `/api/schedule` is preloaded with the HTML.
 
 ### In-app Live Sync
 

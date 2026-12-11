@@ -26,6 +26,21 @@ export interface MatchRow {
   sort_index: number
 }
 
+/**
+ * The newest `synced_at` across leagues, used as an edge-cache version.
+ *
+ * The Worker's Cache API is per zone, so one hostname cannot delete entries
+ * written for another. Folding this value into the cache key makes a sync
+ * invalidate every origin at once: new data changes the key, and the previous
+ * entries are simply never read again.
+ */
+export async function getScheduleVersion(db: D1Database): Promise<string> {
+  const row = await db
+    .prepare("SELECT MAX(synced_at) AS version FROM leagues")
+    .first<{ version: string | null }>()
+  return row?.version ?? "0"
+}
+
 /** All schedules, keyed by the uppercase league ID the frontend uses. */
 export async function getAllSchedules(
   db: D1Database
