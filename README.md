@@ -119,9 +119,53 @@ Match schedules, dates, and scores are sourced from the official
 [Liquipedia OpenAPI v3](https://api.liquipedia.net/) (JSON API) and stored in
 Cloudflare D1. There are no committed data files.
 
-A Cloudflare Worker cron trigger (`19 9,11,13,15 * * 0,5,6` in `wrangler.jsonc`)
+A Cloudflare Worker cron trigger (`19 9,11,13,15 * * 1,6,7` in `wrangler.jsonc`)
 fetches all four league pages in a single batch request using `OR` conditions,
 normalizes team names, and replaces each league's rows in D1 atomically.
+
+> The cron trigger is currently **paused** (`"crons": []`) because no league is
+> in season. Schedules are frozen at the final state of Season 18 / MCC Season 8.
+> See [Resuming the cron trigger](#resuming-the-cron-trigger) to turn it back on.
+
+### Resuming the cron trigger
+
+The schedule lives in `wrangler.jsonc` under `triggers.crons`, so resuming is a
+normal deploy — no Cloudflare dashboard work.
+
+1. Uncomment the schedule in `wrangler.jsonc`:
+
+   ```jsonc
+   "triggers": {
+     // Cloudflare numbers weekdays 1-7 with 1 = Sunday (not POSIX 0-6), so
+     // match days are 1 (Sun), 6 (Fri), 7 (Sat).
+     "crons": ["19 9,11,13,15 * * 1,6,7"]
+   },
+   ```
+
+2. Push to `main`. CI applies the D1 migrations and runs `wrangler deploy`,
+   which registers the trigger:
+
+   ```bash
+   git commit -am "chore: resume the schedule sync cron"
+   git push origin main
+   ```
+
+3. Confirm the trigger is registered:
+
+   ```bash
+   curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/mpl-calc/schedules" \
+     -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+   ```
+
+   Expected: `{"schedules":[{"cron":"19 9,11,13,15 * * 1,6,7", ...}]}`.
+
+Pausing again is the reverse: set `"crons": []` and push. Deploying an empty
+array removes the triggers; it does not leave the previous ones in place. Note
+that `wrangler` cannot run on this Android/Termux machine — the deploy has to go
+through CI.
+
+To refresh the data once while the cron is paused, run `pnpm sync` (needs
+`SYNC_URL` and `SYNC_TOKEN` in `.env`).
 
 ### Environment Variables
 

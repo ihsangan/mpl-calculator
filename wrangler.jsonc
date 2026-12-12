@@ -19,9 +19,14 @@
     }
   ],
   "triggers": {
+    // PAUSED: no league is in season, so the sync cron is switched off.
+    // To resume, restore the schedule below and push to main (see README →
+    // "Resuming the cron trigger"):
+    //   "crons": ["19 9,11,13,15 * * 1,6,7"]
     // Cloudflare numbers weekdays 1-7 with 1 = Sunday (not POSIX 0-6), so
-    // match days are 1 (Sun), 6 (Fri), 7 (Sat).
-    "crons": ["19 9,11,13,15 * * 1,6,7"]
+    // match days are 1 (Sun), 6 (Fri), 7 (Sat). Deploying with an empty array
+    // removes the triggers, rather than leaving the old ones in place.
+    "crons": []
   },
   "observability": {
     "enabled": true
