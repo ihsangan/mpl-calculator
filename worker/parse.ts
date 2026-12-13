@@ -7,6 +7,20 @@ const API_ENDPOINT = "https://api.liquipedia.net/api/v3/match"
 export const DEFAULT_USER_AGENT =
   "MPL-Sync-Script/1.0 (https://mpl.isan.eu.org/; me@isan.eu.org)"
 
+/**
+ * A non-2xx answer from the Liquipedia API, carrying the status so callers can
+ * treat `429` (rate limited) differently from a genuine upstream failure.
+ */
+export class LiquipediaHttpError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = "LiquipediaHttpError"
+    this.status = status
+  }
+}
+
 export interface LeagueSourceConfig {
   /** Liquipedia page name, also the OpenAPI `pagename` condition. */
   page: string
@@ -239,7 +253,8 @@ export async function fetchMatchesBatch(
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => "")
-    throw new Error(
+    throw new LiquipediaHttpError(
+      response.status,
       `Liquipedia API HTTP ${response.status}: ${response.statusText} ${errorText}`
     )
   }

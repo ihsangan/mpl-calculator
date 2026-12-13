@@ -4,8 +4,9 @@
  */
 
 import { getAllSchedules, getSchedule, getScheduleVersion } from "./db.ts"
-import { LEAGUE_KEYS } from "./parse.ts"
+import { LEAGUE_KEYS, LiquipediaHttpError } from "./parse.ts"
 import { syncAll } from "./sync.ts"
+import { fetchUnblockInfo } from "./unblock.ts"
 import type { Env } from "./env.ts"
 
 const JSON_HEADERS = {
@@ -21,6 +22,18 @@ function json(body: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(body), {
     ...init,
     headers: { ...JSON_HEADERS, ...(init.headers ?? {}) },
+  })
+}
+
+/** Plain text, never cached and never sniffed as HTML (third-party content). */
+function text(body: string, status = 200): Response {
+  return new Response(body, {
+    status,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
+    },
   })
 }
 
@@ -121,6 +134,24 @@ async function handleApi(
     )
   }
 
+  if (path === "/api/unblock") {
+    if (request.method !== "GET") {
+      return json({ error: "Method not allowed" }, { status: 405 })
+    }
+    // Mirrors Liquipedia's answer verbatim. It is either a one-time unblock URL
+    // or "This IP address is not blocked" — the caller needs no interpretation,
+    // and the text must never be cached or rendered as HTML.
+    try {
+      const { status, body } = await fetchUnblockInfo()
+      return text(body, status)
+    } catch (error) {
+      return text(
+        `Could not reach Liquipedia: ${error instanceof Error ? error.message : String(error)}`,
+        502
+      )
+    }
+  }
+
   if (path === "/api/sync") {
     if (request.method !== "POST") {
       return json({ error: "Method not allowed" }, { status: 405 })
@@ -142,6 +173,18 @@ async function handleApi(
       const failed = result.results.filter((r) => !r.ok)
       return json(result, { status: failed.length === 0 ? 200 : 207 })
     } catch (error) {
+      // A 429 is not a bug: Liquipedia blocked this Worker's egress IP. Point
+      // the caller at the unblock page instead of a bare 502.
+      if (error instanceof LiquipediaHttpError && error.status === 429) {
+        return json(
+          {
+            error: "Liquipedia rate limited this Worker",
+            status: 429,
+            unblock: "/api/unblock",
+          },
+          { status: 429 }
+        )
+      }
       return json(
         { error: error instanceof Error ? error.message : String(error) },
         { status: 502 }
@@ -163,14 +206,27 @@ export default {
 
   async scheduled(_controller, env, ctx): Promise<void> {
     ctx.waitUntil(
-      syncAll(env).then(async (result) => {
-        for (const league of result.results) {
-          if (!league.ok) {
-            console.error(`[sync] ${league.league} failed: ${league.error}`)
+      syncAll(env).then(
+        async (result) => {
+          for (const league of result.results) {
+            if (!league.ok) {
+              console.error(`[sync] ${league.league} failed: ${league.error}`)
+            }
+          }
+          // The sync bumped `synced_at`, which is part of the cache key.
+        },
+        (error: unknown) => {
+          if (error instanceof LiquipediaHttpError && error.status === 429) {
+            console.error(
+              "[sync] Liquipedia rate limited this Worker; open /api/unblock to get an unblock URL"
+            )
+          } else {
+            console.error(
+              `[sync] failed: ${error instanceof Error ? error.message : String(error)}`
+            )
           }
         }
-        // The sync bumped `synced_at`, which is part of the cache key.
-      })
+      )
     )
   },
 } satisfies ExportedHandler<Env>

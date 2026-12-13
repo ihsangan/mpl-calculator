@@ -191,12 +191,13 @@ Output lists each league's match count and detected current week.
 
 ### API
 
-| Method | Path                    | Notes                                         |
-| :----- | :---------------------- | :-------------------------------------------- |
-| `GET`  | `/api/schedule`         | All leagues, keyed `ID`/`PH`/`MY`/`MCC`       |
-| `GET`  | `/api/schedule/:league` | One league (`id`, `ph`, `my`, `mcc`)          |
-| `POST` | `/api/sync`             | Refresh from Liquipedia (Bearer `SYNC_TOKEN`) |
-| `GET`  | `/api/health`           | `{ ok, leagues }`                             |
+| Method | Path                    | Notes                                            |
+| :----- | :---------------------- | :----------------------------------------------- |
+| `GET`  | `/api/schedule`         | All leagues, keyed `ID`/`PH`/`MY`/`MCC`          |
+| `GET`  | `/api/schedule/:league` | One league (`id`, `ph`, `my`, `mcc`)             |
+| `POST` | `/api/sync`             | Refresh from Liquipedia (Bearer `SYNC_TOKEN`)    |
+| `GET`  | `/api/unblock`          | Copy of Liquipedia's unblock page (`text/plain`) |
+| `GET`  | `/api/health`           | `{ ok, leagues }`                                |
 
 `/api/schedules` (plural) is accepted as an alias of `/api/schedule` for older
 clients; both share one edge-cache entry.
@@ -206,6 +207,25 @@ API, because Worker-generated responses are not cached by the CDN automatically.
 The cache key carries the schedule version (`MAX(synced_at)`), so a sync makes
 every origin read fresh entries immediately without deleting anything. The
 browser caches for 60 seconds, and `/api/schedule` is preloaded with the HTML.
+
+### When Liquipedia rate limits the Worker
+
+Liquipedia answers a blocked IP with a CAPTCHA page instead of data, and tells
+server IPs to request an unblock URL from `https://liquipedia.net/token/generate`.
+Because the Worker's egress IP is the blocked one, `GET /api/unblock` makes that
+request from the Worker and returns the reply verbatim as `text/plain`:
+
+```bash
+curl https://mpl.isan.eu.org/api/unblock
+# https://liquipedia.net/unblock/<token>?r=...   ← open in a browser
+```
+
+The reply is either an unblock URL or `This IP address is not blocked.`; the
+upstream status code and body are passed through unchanged, with
+`Cache-Control: no-store` and `X-Content-Type-Options: nosniff` because it is
+third-party content. `POST /api/sync` answers `429` with
+`{"unblock":"/api/unblock"}` when the upstream call is rate limited, and the cron
+logs the same pointer.
 
 ### In-app Live Sync
 
