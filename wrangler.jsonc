@@ -2,6 +2,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "mpl-calc",
   "compatibility_date": "2026-12-09",
+  // The app is served only from the custom domains; keep the workers.dev
+  // hostname off so every deploy re-asserts that.
+  "workers_dev": false,
+  "preview_urls": false,
   "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
