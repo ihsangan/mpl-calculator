@@ -1,8 +1,3 @@
-/**
- * Worker entry: same-origin JSON API over D1, static assets for everything
- * else, plus the cron trigger that refreshes the schedules from Liquipedia.
- */
-
 import { getAllSchedules, getSchedule, getScheduleVersion } from "./db.ts"
 import { LEAGUE_KEYS, LiquipediaHttpError } from "./parse.ts"
 import { syncAll } from "./sync.ts"
@@ -11,8 +6,7 @@ import type { Env } from "./env.ts"
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
-  // Schedules change at most a few times a day; the cron refreshes them.
-  // s-maxage is the Cloudflare edge TTL (5 minutes), max-age the browser's.
+  // max-age is the browser TTL, s-maxage the edge TTL.
   "Cache-Control": "public, max-age=60, s-maxage=300",
 }
 
@@ -41,8 +35,8 @@ function text(body: string, status = 200): Response {
  * Serve a GET from the Cloudflare edge cache when possible.
  *
  * Worker-generated responses are not cached by the CDN on their own, so the
- * Cache API is used explicitly with a 5-minute TTL. Non-200 responses are
- * passed through and never stored.
+ * Cache API is used explicitly. Non-200 responses are passed through and never
+ * stored.
  *
  * `key` is the cache key: a Request for the normalised path plus a `v` query
  * carrying the schedule version. A sync bumps that version, so every origin
@@ -81,9 +75,7 @@ async function handleApi(
   ctx: ExecutionContext
 ): Promise<Response> {
   const url = new URL(request.url)
-  // `/api/schedule` is the canonical path (it is what `_headers` preloads);
-  // the older plural spelling stays as an alias so existing clients keep
-  // working. Both spellings share one cache entry.
+  // `/api/schedule` is canonical; the older plural alias shares one cache entry.
   const path = url.pathname
     .replace(/\/+$/, "")
     .replace(/^\/api\/schedules/, "/api/schedule")
@@ -138,9 +130,6 @@ async function handleApi(
     if (request.method !== "GET") {
       return json({ error: "Method not allowed" }, { status: 405 })
     }
-    // Mirrors Liquipedia's answer verbatim. It is either a one-time unblock URL
-    // or "This IP address is not blocked" — the caller needs no interpretation,
-    // and the text must never be cached or rendered as HTML.
     try {
       const { status, body } = await fetchUnblockInfo()
       return text(body, status)
@@ -167,14 +156,10 @@ async function handleApi(
 
     try {
       const result = await syncAll(env)
-      // Storing the sync bumped `synced_at`, which is part of the cache key,
-      // so every origin now reads fresh entries. The old ones expire on their
-      // own after the TTL and are never served again.
       const failed = result.results.filter((r) => !r.ok)
       return json(result, { status: failed.length === 0 ? 200 : 207 })
     } catch (error) {
-      // A 429 is not a bug: Liquipedia blocked this Worker's egress IP. Point
-      // the caller at the unblock page instead of a bare 502.
+      // 429 means Liquipedia blocked this Worker's egress IP; point at unblock.
       if (error instanceof LiquipediaHttpError && error.status === 429) {
         return json(
           {
@@ -213,7 +198,6 @@ export default {
               console.error(`[sync] ${league.league} failed: ${league.error}`)
             }
           }
-          // The sync bumped `synced_at`, which is part of the cache key.
         },
         (error: unknown) => {
           if (error instanceof LiquipediaHttpError && error.status === 429) {

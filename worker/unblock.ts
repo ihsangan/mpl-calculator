@@ -1,31 +1,24 @@
 /**
  * Liquipedia unblock helper.
  *
- * When an IP exceeds Liquipedia's limits it stops serving data and returns a
- * CAPTCHA page instead. That page tells server IPs to request an unblock URL
- * from `/token/generate`, which answers with plain text: either a URL a human
- * opens in a browser, or "This IP address is not blocked."
- *
- * The Worker's egress IP is the blocked one, so the request has to be made from
- * the Worker for the URL to refer to the right address.
+ * When blocked, Liquipedia asks server IPs to request an unblock URL from
+ * `/token/generate`, which answers in plain text. The request must be made from
+ * the Worker because its egress IP is the one that gets blocked.
  */
 
 import { DEFAULT_USER_AGENT } from "./parse.ts"
 
 export const UNBLOCK_ENDPOINT = "https://liquipedia.net/token/generate"
 
-/** Keep the upstream status so callers can tell "blocked" from "not blocked". */
 export interface UnblockInfo {
   status: number
   body: string
 }
 
 /**
- * Fetch the unblock page as text.
- *
- * The body is served to the browser verbatim, so it is bounded in size and the
- * caller must send it as `text/plain` with `nosniff`: it is third-party content
- * and must never be parsed as HTML.
+ * Fetch the unblock page as text. The body is bounded in size and must be sent
+ * as `text/plain` with `nosniff`: it is third-party content and must never be
+ * parsed as HTML.
  */
 export async function fetchUnblockInfo(
   userAgent: string = DEFAULT_USER_AGENT

@@ -1,29 +1,24 @@
 import type { Match, Team, TeamRow } from "../types"
 
-// Extract week number from match ID (e.g., "w8m1" -> 8 or "w1d2m1" -> 1)
 export const getWeekFromId = (id: string): number => {
   const match = id.match(/w(\d+)/)
   return match ? parseInt(match[1], 10) : 0
 }
 
-// Extract day number from match ID (e.g., "w1d2m1" -> 2)
 export const getDayFromId = (id: string): number => {
   const match = id.match(/d(\d+)/)
   return match ? parseInt(match[1], 10) : 0
 }
 
-// Extract match number from match ID (e.g., "w1d2m1" -> 1)
 export const getMatchNumberFromId = (id: string): number => {
   const match = id.match(/m(\d+)/)
   return match ? parseInt(match[1], 10) : 0
 }
 
-// Check if match has been played (any non-zero score)
 export const isMatchPlayed = (match: Match): boolean => {
   return match.scoreA !== 0 || match.scoreB !== 0
 }
 
-// Sort matches by ID (e.g., w1d1m1, w1d1m2, ..., w9d3m3)
 export const sortMatchesById = (matches: Match[]): Match[] => {
   return [...matches].sort((a, b) => {
     const aWeek = getWeekFromId(a.id)
@@ -79,7 +74,6 @@ export const calculateStandings = (
     }
   })
 
-  // Build H2H records: h2hWins[A][B] and h2hGameDiff[A][B]
   const h2hWins: Record<string, Record<string, number>> = {}
   const h2hGameDiff: Record<string, Record<string, number>> = {}
   teams.forEach((t) => {
@@ -93,7 +87,6 @@ export const calculateStandings = (
 
   matches.forEach((m) => {
     if (!isMatchPlayed(m)) return
-    // Guard against invalid team IDs (e.g. malformed import)
     if (!table[m.teamA] || !table[m.teamB]) return
 
     table[m.teamA].gameW += m.scoreA
@@ -146,43 +139,32 @@ export const calculateStandings = (
 
   return Object.values(table).sort((a, b) => {
     if (pointSystem === "three_point") {
-      // 1. Points
       if (b.pts !== a.pts) return b.pts - a.pts
-      // 2. Net Game difference
       if (b.diff !== a.diff) return b.diff - a.diff
-      // 3. Head-to-head match wins tiebreaker
       if (h2hWins[a.id] && h2hWins[b.id]) {
         const aWinsVsB = h2hWins[a.id][b.id] ?? 0
         const bWinsVsA = h2hWins[b.id][a.id] ?? 0
         if (aWinsVsB !== bWinsVsA) return bWinsVsA - aWinsVsB
 
-        // 4. Head-to-head game difference tiebreaker
         const aNetVsB = h2hGameDiff[a.id]?.[b.id] ?? 0
         const bNetVsA = h2hGameDiff[b.id]?.[a.id] ?? 0
         if (aNetVsB !== bNetVsA) return bNetVsA - aNetVsB
       }
-      // 5. Match wins
       if (b.matchW !== a.matchW) return b.matchW - a.matchW
-      // 6. Fallback: alphabetical
       return a.name.localeCompare(b.name)
     }
 
-    // 1. Match wins / Points
     if (b.matchW !== a.matchW) return b.matchW - a.matchW
-    // 2. Net Game difference
     if (b.diff !== a.diff) return b.diff - a.diff
-    // 3. Head-to-head match wins tiebreaker
     if (h2hWins[a.id] && h2hWins[b.id]) {
       const aWinsVsB = h2hWins[a.id][b.id] ?? 0
       const bWinsVsA = h2hWins[b.id][a.id] ?? 0
       if (aWinsVsB !== bWinsVsA) return bWinsVsA - aWinsVsB
 
-      // 4. Head-to-head game difference tiebreaker
       const aNetVsB = h2hGameDiff[a.id]?.[b.id] ?? 0
       const bNetVsA = h2hGameDiff[b.id]?.[a.id] ?? 0
       if (aNetVsB !== bNetVsA) return bNetVsA - aNetVsB
     }
-    // 5. Fallback: alphabetical
     return a.name.localeCompare(b.name)
   })
 }

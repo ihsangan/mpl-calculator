@@ -28,7 +28,6 @@ export const NextMatchCard: React.FC<NextMatchCardProps> = ({
     getTimeRemaining(nextMatch?.date)
   )
 
-  // Live countdown timer ticking every 1 second
   useEffect(() => {
     if (!nextMatch?.date) return
 
@@ -76,7 +75,6 @@ export const NextMatchCard: React.FC<NextMatchCardProps> = ({
   return (
     <Card className="relative overflow-hidden border-primary/20 bg-linear-to-br from-primary/5 via-card to-background shadow-xs">
       <CardContent className="p-4 sm:p-5">
-        {/* Header Badges */}
         <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-3">
           <div className="flex items-center gap-2">
             {status === "LIVE" ? (
@@ -131,9 +129,7 @@ export const NextMatchCard: React.FC<NextMatchCardProps> = ({
           ) : null}
         </div>
 
-        {/* Matchup Teams Row */}
         <div className="mt-4 flex items-center justify-between gap-3">
-          {/* Team A */}
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-card p-1.5 shadow-2xs sm:h-12 sm:w-12">
               {teamALogo ? (
@@ -155,14 +151,12 @@ export const NextMatchCard: React.FC<NextMatchCardProps> = ({
             </div>
           </div>
 
-          {/* VS Divider */}
           <div className="flex shrink-0 items-center justify-center">
             <span className="text-2xs rounded-full border border-border/60 bg-muted/50 px-2 py-0.5 font-mono font-bold text-muted-foreground uppercase">
               VS
             </span>
           </div>
 
-          {/* Team B */}
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2 text-right sm:gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold text-foreground sm:text-base">
@@ -185,7 +179,6 @@ export const NextMatchCard: React.FC<NextMatchCardProps> = ({
           </div>
         </div>
 
-        {/* Status / Countdown Row */}
         <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-border/40 bg-muted/20 px-3 py-2.5">
           {status === "POSTPONED" ? (
             <div className="text-center">

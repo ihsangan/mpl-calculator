@@ -1,19 +1,17 @@
 #!/usr/bin/env node
 /**
- * Trigger a schedule sync on the deployed Worker, replacing the old
- * `node liquipedia.ts` CLI. The Worker cron does this on match days; this is
- * the manual path.
+ * Manual sync trigger on the deployed Worker.
  *
  * Env (from `.env` or the shell):
  *   SYNC_URL   base URL of the deployment, e.g. https://mpl.isan.eu.org
  *   SYNC_TOKEN bearer token matching the Worker's SYNC_TOKEN secret
  */
 
-// Native Node .env loading without external dependencies
+// Native Node .env loading; absent in CI is fine.
 try {
   if (typeof process.loadEnvFile === "function") process.loadEnvFile()
 } catch {
-  // Ignored when .env is absent (e.g. CI)
+  // No .env file
 }
 
 interface LeagueSyncResult {

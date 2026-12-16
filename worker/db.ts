@@ -1,9 +1,3 @@
-/**
- * D1 persistence for schedules. Replaces the old `fs` + `git push` path: the
- * whole league is replaced inside one `batch()`, so a sync never leaves a
- * half-written schedule behind.
- */
-
 import type { MatchData, ScheduleJson } from "./parse.ts"
 
 export interface LeagueRow {
@@ -29,10 +23,9 @@ export interface MatchRow {
 /**
  * The newest `synced_at` across leagues, used as an edge-cache version.
  *
- * The Worker's Cache API is per zone, so one hostname cannot delete entries
- * written for another. Folding this value into the cache key makes a sync
- * invalidate every origin at once: new data changes the key, and the previous
- * entries are simply never read again.
+ * The Cache API is per zone, so one hostname cannot delete entries written for
+ * another. Folding this value into the cache key invalidates every origin at
+ * once: a sync changes the key and the old entries are never read again.
  */
 export async function getScheduleVersion(db: D1Database): Promise<string> {
   const row = await db
@@ -105,7 +98,7 @@ export async function readExisting(
   }
 }
 
-/** Replace a league atomically: one batch, delete then insert in order. */
+/** One batch, delete then insert, so a league is never half-written. */
 export async function replaceLeague(
   db: D1Database,
   leagueKey: string,

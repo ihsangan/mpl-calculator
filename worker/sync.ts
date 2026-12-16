@@ -1,7 +1,3 @@
-/**
- * Liquipedia → D1 sync. Shared by the cron trigger and `POST /api/sync`.
- */
-
 import { readExisting, replaceLeague } from "./db.ts"
 import {
   DEFAULT_USER_AGENT,
@@ -23,8 +19,8 @@ export interface LeagueSyncResult {
 
 /**
  * Fetch every league page in one request, then rebuild and replace each
- * league's rows. A failure in one league must not abandon the others, so each
- * is caught and reported separately; its stored rows stay untouched.
+ * league's rows. Each league is caught separately, so one failure leaves the
+ * others (and that league's stored rows) untouched.
  */
 export async function syncAll(env: Env): Promise<{
   fetched: number
@@ -41,7 +37,6 @@ export async function syncAll(env: Env): Promise<{
     DEFAULT_USER_AGENT
   )
 
-  // Group by normalized pagename, the way the CLI did.
   const matchesByPage = new Map<string, ApiMatch[]>()
   for (const match of allMatches) {
     const pageKey = (match.pagename || "").replace(/ /g, "_").toLowerCase()

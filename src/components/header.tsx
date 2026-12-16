@@ -32,7 +32,6 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header className="relative border-b pb-6">
-      {/* Action controls pinned top-right */}
       <div className="absolute top-0 right-0 flex items-center gap-1.5 sm:gap-2">
         {onSyncNow && (
           <Button
@@ -85,7 +84,6 @@ export const Header: React.FC<HeaderProps> = ({
           </p>
         </div>
 
-        {/* League Selector */}
         <div className="w-full max-w-xs">
           <Select value={selectedLeague} onValueChange={onLeagueChange}>
             <SelectTrigger

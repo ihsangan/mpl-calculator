@@ -148,7 +148,6 @@ export const RankScenariosCard: React.FC<RankScenariosCardProps> = ({
                       teams
                     )
 
-                    // Percentage coordinates for visual range bar
                     const leftPct = ((bestRank - 1) / totalTeams) * 100
                     const widthPct = Math.max(
                       1,
@@ -209,14 +208,12 @@ export const RankScenariosCard: React.FC<RankScenariosCardProps> = ({
                                 : `#${bestRank} – #${worstRank}`}
                             </span>
                             <div className="relative h-1.5 w-28 overflow-hidden rounded-full bg-muted">
-                              {/* Upper bracket zone indicator (first 2/total) */}
                               <div
                                 className="absolute top-0 bottom-0 left-0 bg-emerald-500/20"
                                 style={{
                                   width: `${(2 / totalTeams) * 100}%`,
                                 }}
                               />
-                              {/* Lower bracket zone indicator (ranks 3 to 6) */}
                               <div
                                 className="absolute top-0 bottom-0 bg-blue-500/20"
                                 style={{
@@ -224,7 +221,6 @@ export const RankScenariosCard: React.FC<RankScenariosCardProps> = ({
                                   width: `${(4 / totalTeams) * 100}%`,
                                 }}
                               />
-                              {/* Active rank range bar */}
                               <div
                                 className={cn(
                                   "absolute top-0 bottom-0 rounded-full transition-all duration-300",

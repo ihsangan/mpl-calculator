@@ -5,13 +5,8 @@ export const DEFAULT_INITIAL_ELO = 1500
 export const DEFAULT_K_FACTOR = 32
 
 /**
- * Order matches chronologically for rating updates.
- *
- * ELO is path-dependent: replaying the same results in a different order yields
- * different ratings. Played matches are therefore sorted by scheduled date, with
- * the schedule's own week/day/match ordering (see `sortMatchesById`) as a
- * tiebreaker. Matches without a usable date fall back to that ID ordering, so
- * the result is deterministic for hand-edited or imported schedules.
+ * ELO is path-dependent, so matches are sorted by date with the schedule's
+ * week/day/match order as tiebreaker; undated matches fall back to that order.
  */
 export function sortMatchesChronologically(matches: Match[]): Match[] {
   const byId = sortMatchesById(matches)
@@ -31,16 +26,10 @@ export function sortMatchesChronologically(matches: Match[]): Match[] {
   })
 }
 
-/**
- * Calculate expected win probability for Team A against Team B based on Elo ratings.
- */
 export function calculateWinProbability(eloA: number, eloB: number): number {
   return 1 / (1 + Math.pow(10, (eloB - eloA) / 400))
 }
 
-/**
- * Calculate dynamic ELO ratings for all teams based on played matches in chronological order.
- */
 export function calculateTeamElos(
   matches: Match[],
   teams: Team[],
@@ -49,12 +38,10 @@ export function calculateTeamElos(
 ): Record<string, number> {
   const elos: Record<string, number> = {}
 
-  // Initialize each team with baseline ELO
   teams.forEach((t) => {
     elos[t.id] = initialRating
   })
 
-  // Replay played matches in chronological order
   const playedMatches = sortMatchesChronologically(
     matches.filter((m) => isMatchPlayed(m))
   )
@@ -66,7 +53,6 @@ export function calculateTeamElos(
     const expectedA = calculateWinProbability(eloA, eloB)
     const expectedB = 1 - expectedA
 
-    // 1 if won, 0 if lost
     const actualA = match.scoreA > match.scoreB ? 1 : 0
     const actualB = match.scoreB > match.scoreA ? 1 : 0
 
@@ -85,9 +71,7 @@ export function calculateTeamElos(
   return elos
 }
 
-/**
- * Simulate a Best-of-3 (Bo3) match outcome between two teams using game-by-game Bernoulli sampling.
- */
+/** Bo3 outcome by game-by-game Bernoulli sampling. */
 export function simulateBo3Match(
   eloA: number,
   eloB: number

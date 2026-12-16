@@ -53,11 +53,8 @@ const VALID_SCORES = new Set(["0-0", "2-0", "2-1", "1-2", "0-2"])
 type ImportValidation = { data: ExportData } | { error: string }
 
 /**
- * Validate an imported schedule before it replaces live state.
- *
- * Only the shape is checked here; unknown extra fields (date, postponed) are
- * preserved. A file for another league skips the team-membership check because
- * the caller confirms that mismatch separately.
+ * Shape-only validation; extra fields (date, postponed) are preserved. Another
+ * league's file skips the membership check, confirmed separately by the caller.
  */
 const validateImport = (
   raw: unknown,
@@ -204,7 +201,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
   onApplyPendingUpdate,
   onDismissPendingUpdate,
 }) => {
-  // Multi-select team filter: empty Set = all teams (no filtering)
+  // Empty Set means no filter (all teams).
   const [selectedTeams, setSelectedTeams] = useState<Set<string>>(new Set())
   const [importError, setImportError] = useState<string | null>(null)
   const [importMismatch, setImportMismatch] = useState<{
@@ -281,7 +278,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
         }
 
         const data = result.data
-        // Validate league ID match; if mismatched, confirm via dialog
         if (data.leagueId && data.leagueId !== leagueId) {
           setImportMismatch({ data, fileLeague: data.leagueId })
           return
@@ -314,7 +310,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
 
   const groupedMatches = useMemo(() => {
     if (selectedWeek === "ALL") {
-      // Group by Week and Day: "Week X Day Y"
       const groups: Record<
         string,
         { week: number; day: number; matches: Match[] }
@@ -345,7 +340,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
         }))
     }
 
-    // Specific week selected: Group by Day ("Day Y")
     const matchesByDay: Record<number, Match[]> = {}
 
     filteredMatches.forEach((match) => {
@@ -369,7 +363,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
 
   const handleSyncClick = () => {
     if (!onSyncNow) return
-    // With unsaved edits, open the confirm dialog; otherwise sync directly
     if (hasScoreChanges) {
       setSyncDialogOpen(true)
     } else {
@@ -492,7 +485,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           </div>
         </div>
 
-        {/* Pending Update from Liquipedia Conflict Banner */}
         {pendingUpdate && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-900 dark:text-amber-200">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -526,7 +518,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           </div>
         )}
 
-        {/* Sync Status Banner */}
         {syncMessage && !pendingUpdate && (
           <div
             className={cn(
@@ -555,7 +546,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           </div>
         )}
 
-        {/* Import Error Alert */}
         {importError && (
           <Alert variant="destructive">
             <TriangleAlert />
@@ -564,7 +554,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           </Alert>
         )}
 
-        {/* Team Filter & Auto-Sync Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-muted-foreground">
@@ -647,7 +636,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           )}
         </div>
 
-        {/* Week Selector */}
         <div className="flex flex-wrap gap-1.5 pt-1">
           <Button
             variant={selectedWeek === "ALL" ? "default" : "outline"}
@@ -705,7 +693,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
 
             return (
               <div key={group.key} className="space-y-2.5">
-                {/* Day / Week-Day header with Date */}
                 <div className="flex items-center gap-3">
                   <Separator className="flex-1" />
                   <span className="shrink-0 font-mono text-[11px] font-bold tracking-widest text-muted-foreground uppercase">
@@ -714,7 +701,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
                   <Separator className="flex-1" />
                 </div>
 
-                {/* Match Items */}
                 <div className="space-y-2">
                   {group.matches.map((match) => (
                     <MatchCard
@@ -732,7 +718,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           })
         )}
       </CardContent>
-      {/* Import league-mismatch confirmation */}
       <AlertDialog
         open={importMismatch !== null}
         onOpenChange={(open) => {

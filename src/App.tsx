@@ -32,7 +32,6 @@ import {
 
 const EMPTY_MATCHES: Match[] = []
 
-// Parse league ID from URL pathname (e.g. "/ph" → "PH")
 const getLeagueFromUrl = (): string | null => {
   const slug = window.location.pathname.replace(/^\/+|\/+$/g, "").toUpperCase()
   return slug && LEAGUES[slug] ? slug : null
@@ -58,16 +57,14 @@ export default function App() {
     const fromUrl = getLeagueFromUrl()
     if (fromUrl) return fromUrl
 
-    // No valid league in URL — fall back to localStorage or default
     const saved = localStorage.getItem("mpl-league")
     return saved && LEAGUES[saved] ? saved : "ID"
   })
 
   const { schedules, status, error, reload } = useSchedules()
 
-  // Static config (teams, point system) joined with the schedule loaded from
-  // the Worker API. The schedule fields fall back to empty values while the
-  // fetch is in flight so the hooks below can be called unconditionally.
+  // Schedule fields fall back to empty values while the fetch is in flight so
+  // the hooks below can be called unconditionally.
   const currentLeague = useMemo<LeagueConfig>(() => {
     const meta = LEAGUES[selectedLeague] ?? LEAGUES.ID
     const schedule: ScheduleJson | undefined = schedules?.[selectedLeague]
@@ -80,9 +77,9 @@ export default function App() {
   }, [selectedLeague, schedules])
 
   const [matches, setMatches] = useState<Match[]>([])
+  // Week is remembered per league, so switching leagues does not carry one
+  // league's week selection into another.
   const [selectedWeek, setSelectedWeek] = useState<number | "ALL">(() =>
-    // Week is remembered per league, so switching leagues does not carry one
-    // league's week selection into another.
     getSavedWeek(selectedLeague, 1)
   )
 
@@ -117,9 +114,7 @@ export default function App() {
   const [simulationMode, setSimulationMode] =
     useState<SimulationMode>("uniform")
 
-  // Dynamic ELO ratings for the probability table's rating badges. The ELO
-  // engine is a lazy chunk, so it is fetched only after ELO mode is selected
-  // rather than on first render.
+  // The ELO engine is a lazy chunk, fetched only after ELO mode is selected.
   const [teamElos, setTeamElos] = useState<Record<string, number> | undefined>(
     undefined
   )
@@ -143,7 +138,6 @@ export default function App() {
     }
   }, [simulationMode, matches, currentLeague.teams])
 
-  // Web Worker-powered Monte Carlo simulation with debouncing and cancellation
   const { probabilities, isSimulating, triggerSimulation } = useSimulation({
     matches,
     teams: currentLeague.teams,
@@ -152,7 +146,6 @@ export default function App() {
     pointSystem: currentLeague.pointSystem,
   })
 
-  // Sync URL pathname on initial load (replace if missing or wrong)
   useEffect(() => {
     const expectedPath = `/${selectedLeague.toLowerCase()}`
     if (window.location.pathname !== expectedPath) {
@@ -163,7 +156,6 @@ export default function App() {
   const { theme } = useTheme()
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light")
 
-  // Calculate current standings
   const standings = useMemo(
     () =>
       calculateStandings(
@@ -192,7 +184,6 @@ export default function App() {
     })
   }, [matches, currentLeague.allMatches])
 
-  // Liquipedia MediaWiki live sync & auto-refresh
   const {
     isSyncing,
     syncStatus,
@@ -222,9 +213,6 @@ export default function App() {
         if (!league) return
         resetSync()
         setSelectedLeague(fromUrl)
-
-        // Restore the week the user last viewed for this league, mirroring the
-        // initial-load behaviour instead of always snapping to currentWeek.
         const schedule = schedules?.[fromUrl]
         setSelectedWeek(getSavedWeek(fromUrl, schedule?.CURRENT_WEEK ?? 1))
       }
@@ -234,12 +222,10 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState)
   }, [selectedLeague, resetSync, schedules])
 
-  // Check if all matches are unplayed
   const allMatchesUnplayed = useMemo(() => {
     return matches.every((m) => !isMatchPlayed(m))
   }, [matches])
 
-  // Persist selected league and week to localStorage
   useEffect(() => {
     localStorage.setItem("mpl-league", selectedLeague)
   }, [selectedLeague])
@@ -248,7 +234,6 @@ export default function App() {
     localStorage.setItem(`mpl-week-${selectedLeague}`, String(selectedWeek))
   }, [selectedWeek, selectedLeague])
 
-  // Detect dark mode from HTML class and theme setting
   useEffect(() => {
     const updateTheme = () => {
       const isDark = document.documentElement.classList.contains("dark")
@@ -266,7 +251,6 @@ export default function App() {
     return () => observer.disconnect()
   }, [theme])
 
-  // Handle switching league
   const handleLeagueChange = (leagueId: string) => {
     const league = LEAGUES[leagueId]
     if (!league) return
@@ -281,7 +265,6 @@ export default function App() {
     window.history.pushState(null, "", `/${leagueId.toLowerCase()}`)
   }
 
-  // Handle manual trigger for simulation iterations
   const handleSimulate = () => {
     const parsed = parseInt(iterationsInput, 10)
     const clamped =
@@ -296,7 +279,6 @@ export default function App() {
     triggerSimulation()
   }
 
-  // Confirm: run with the requested high iteration count
   const handleConfirmHighIterations = () => {
     if (highIterationsPrompt === null) return
     setIterations(highIterationsPrompt)
@@ -305,7 +287,6 @@ export default function App() {
     triggerSimulation()
   }
 
-  // Reject: fall back to 100K and run
   const handleRejectHighIterations = () => {
     setIterations(100000)
     setIterationsInput(String(100000))
@@ -313,7 +294,6 @@ export default function App() {
     triggerSimulation()
   }
 
-  // Handle individual match score changes
   const handleScoreChange = (matchId: string, value: string) => {
     setMatches((prev) =>
       prev.map((m) => {
@@ -325,13 +305,11 @@ export default function App() {
     )
   }
 
-  // Reset matches to league default fixtures
   const handleResetToDefault = () => {
     setMatches(JSON.parse(JSON.stringify(currentLeague.allMatches)))
     setSelectedWeek(currentLeague.currentWeek)
   }
 
-  // Reset all matches to unplayed (0-0)
   const handleResetAllMatches = () => {
     const resetMatches = matches.map((m) => ({
       ...m,
@@ -342,7 +320,6 @@ export default function App() {
     setSelectedWeek(1)
   }
 
-  // Reset only the scores belonging to the currently selected week.
   const handleResetSelectedWeek = () => {
     if (selectedWeek === "ALL") return
 
@@ -355,7 +332,6 @@ export default function App() {
     )
   }
 
-  // Handle imported matches safely
   const handleLoadMatches = (
     importedMatches: Match[],
     week?: number | "ALL"
@@ -369,7 +345,6 @@ export default function App() {
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors duration-200">
       <div className="mx-auto max-w-7xl space-y-8 p-4 md:p-8">
-        {/* Header with League Switcher & Theme Toggle */}
         <Header
           leagueName={currentLeague.leagueName}
           selectedLeague={selectedLeague}
@@ -397,7 +372,6 @@ export default function App() {
           </main>
         ) : (
           <main className="grid grid-cols-1 gap-8 xl:grid-cols-12">
-            {/* Left Column: Standings & Probabilities */}
             <div className="space-y-8 xl:col-span-7">
               <StandingsTable
                 standings={standings}
@@ -435,7 +409,6 @@ export default function App() {
               />
             </div>
 
-            {/* Right Column: Next Match Countdown & Interactive Schedule Editor */}
             <div className="space-y-6 xl:col-span-5">
               <NextMatchCard
                 matches={matches}
@@ -487,10 +460,8 @@ export default function App() {
           </main>
         )}
 
-        {/* Attribution Footer */}
         <Footer />
 
-        {/* High iteration count confirmation */}
         <AlertDialog
           open={highIterationsPrompt !== null}
           onOpenChange={(open) => {

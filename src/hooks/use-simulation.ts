@@ -35,10 +35,8 @@ export function useSimulation({
   trigger = 0,
   debounceMs = 40,
 }: UseSimulationOptions): UseSimulationReturn {
-  // Initial lightweight calculation for fast initial render without blocking
-  // main thread. ELO mode cannot run synchronously because its engine is a
-  // lazy chunk, so it falls back to uniform scoring for this placeholder;
-  // the debounced effect replaces it with real ELO results moments later.
+  // Fast placeholder for first render. ELO needs its lazy chunk, so it falls
+  // back to uniform here; the debounced effect replaces it moments later.
   const [probabilities, setProbabilities] = useState<
     Record<string, Probability>
   >(() =>
@@ -58,7 +56,6 @@ export function useSimulation({
   const requestIdRef = useRef(0)
   const isMountedRef = useRef(true)
 
-  // Initialize Web Worker
   useEffect(() => {
     isMountedRef.current = true
 
@@ -73,7 +70,6 @@ export function useSimulation({
           if (!isMountedRef.current) return
           const { id, results, error } = event.data
 
-          // Only accept the latest requested simulation result
           if (id === requestIdRef.current) {
             if (error) {
               console.error("Simulation worker reported an error:", error)
@@ -107,7 +103,6 @@ export function useSimulation({
     }
   }, [])
 
-  // Execute simulation when inputs change (debounced)
   useEffect(() => {
     const currentId = ++requestIdRef.current
     let cancelled = false
@@ -115,7 +110,6 @@ export function useSimulation({
     const timer = setTimeout(() => {
       setIsSimulating(true)
       if (workerRef.current) {
-        // Send request to Web Worker
         const payload: SimulationWorkerRequest = {
           id: currentId,
           matches,
@@ -126,8 +120,6 @@ export function useSimulation({
         }
         workerRef.current.postMessage(payload)
       } else {
-        // No Worker available. Run the same iterations in chunks so the main
-        // thread keeps rendering instead of freezing for the whole run.
         void runMonteCarloSimulationAsync(
           matches,
           teams,

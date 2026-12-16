@@ -40,8 +40,6 @@ jobs:
       - name: Build
         run: pnpm build
 
-  # Replaces the old sync.yml scheduling: the Worker's cron trigger now runs
-  # the Liquipedia sync, so CI only deploys the code.
   deploy:
     needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'

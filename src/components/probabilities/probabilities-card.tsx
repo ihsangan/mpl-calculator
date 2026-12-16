@@ -23,9 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useSaveAsImage } from "@/hooks/use-save-as-image"
 import { Info } from "lucide-react"
 
-// Format ASCII digit string with thousand separators (e.g. "1000000" → "1,000,000").
-// Manual comma insertion keeps the output ASCII-only and avoids Number() locale
-// surprises (non-Latin digits in some locales, Infinity for very long strings).
+// Manual commas keep the output ASCII-only, unlike Number().toLocaleString().
 const formatIterationInput = (value: string): string => {
   const digits = value.replace(/\D/g, "").slice(0, 7)
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
@@ -140,7 +138,6 @@ export const ProbabilitiesCard: React.FC<ProbabilitiesCardProps> = ({
             </div>
           </div>
 
-          {/* Simulation Model Tabs */}
           <div className="flex items-center gap-1.5 pt-1" data-capture-hide>
             <div className="flex rounded-lg border border-border/80 bg-muted/40 p-0.5 text-xs">
               <button

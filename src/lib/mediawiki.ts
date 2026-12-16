@@ -20,11 +20,7 @@ export interface MergeResult {
   mergedMatches: Match[]
   updatedCount: number
   changes: MatchScoreChange[]
-  /**
-   * Live entries that matched an existing match ID but disagreed on the teams
-   * involved. These are never applied, because writing the score would credit
-   * the wrong teams.
-   */
+  /** ID matches whose teams disagree; never applied (would credit wrong teams). */
   conflicts: MatchConflict[]
 }
 
@@ -157,20 +153,13 @@ export const TEAM_MAP: Record<string, string> = {
   omnx: "OMNX",
 }
 
-/**
- * Normalize raw team name from Liquipedia to project team ID.
- */
 export function normalizeTeam(name: string): string {
   const clean = name.trim().toLowerCase()
   return TEAM_MAP[clean] || name.trim().toUpperCase()
 }
 
-/**
- * Parse all matches, days, teams, and scores from Liquipedia wikitext.
- * Respects the Bo3 rule: only completed Bo3 matches (score reaches 2) are saved as played.
- */
+/** Parses wikitext; only decided Bo3s (score reaches 2) count as played. */
 export function parseScheduleFromWikitext(wikitext: string): ParsedMatch[] {
-  // Find all Week sections (e.g. ==={{HiddenSort|RS: Week 1}}=== or === Week 1 ===)
   const weekRegex = /==+.*?Week\s*(\d+).*?==+([\s\S]*?)(?===+.*?Week|$)/gi
   const weeks = [...wikitext.matchAll(weekRegex)]
   const allMatches: ParsedMatch[] = []
@@ -178,7 +167,6 @@ export function parseScheduleFromWikitext(wikitext: string): ParsedMatch[] {
   for (const [, weekStr, content] of weeks) {
     const weekNum = parseInt(weekStr, 10)
 
-    // Map match indices to Day numbers (e.g. |M1header=Day 1|M3header=Day 2|M6header=Day 3)
     const headerRegex = /\|M(\d+)header=Day\s*(\d+)/gi
     const headers = [...content.matchAll(headerRegex)]
     const dayStarts: Record<number, number> = Object.fromEntries(
@@ -188,7 +176,6 @@ export function parseScheduleFromWikitext(wikitext: string): ParsedMatch[] {
     let currentDay = 1
     const dayMatchCount: Record<number, number> = {}
 
-    // Split content by match templates: |M1={{Match ...
     const parts = content.split(/\|M(\d+)=\{\{Match/)
     for (let i = 1; i < parts.length; i += 2) {
       const mNum = parseInt(parts[i], 10)
@@ -201,14 +188,12 @@ export function parseScheduleFromWikitext(wikitext: string): ParsedMatch[] {
       dayMatchCount[currentDay] = (dayMatchCount[currentDay] || 0) + 1
       const mInDay = dayMatchCount[currentDay]
 
-      // Extract opponent teams
       const opp1Match = mBody.match(/opponent1=\{\{TeamOpponent\|([^|\n}]+)/)
       const opp2Match = mBody.match(/opponent2=\{\{TeamOpponent\|([^|\n}]+)/)
 
       const t1 = normalizeTeam(opp1Match ? opp1Match[1] : "")
       const t2 = normalizeTeam(opp2Match ? opp2Match[1] : "")
 
-      // Extract map winners to compute scores
       const mapRegex = /\|map\d+=\{\{Map[\s\S]*?\}\}/g
       const maps = mBody.match(mapRegex) || []
 
@@ -223,8 +208,6 @@ export function parseScheduleFromWikitext(wikitext: string): ParsedMatch[] {
         }
       }
 
-      // Only accept decided Bo3 matches where one team has reached 2 wins.
-      // Incomplete/in-progress matches (e.g. 1-0, 0-1, 1-1) remain 0-0 (unplayed).
       if (Math.max(score1, score2) < 2) {
         score1 = 0
         score2 = 0
@@ -245,10 +228,7 @@ export function parseScheduleFromWikitext(wikitext: string): ParsedMatch[] {
   return allMatches
 }
 
-/**
- * Fetch wikitext content and revision timestamp for a league from Liquipedia MediaWiki.
- * Uses origin=* for anonymous CORS in browser environments.
- */
+/** origin=* allows anonymous CORS from the browser. */
 export async function fetchMediaWikiLeague(
   leagueId: string,
   signal?: AbortSignal
@@ -322,14 +302,9 @@ export async function fetchMediaWikiLeague(
 }
 
 /**
- * Merge live match scores into existing match list, preserving metadata such as date and postponed status.
- *
- * Match IDs are positional (`w{week}d{day}m{index}`) in both parsers, so they
- * are only comparable when the upstream fixture list is unchanged. If a match
- * is reordered, inserted, or rescheduled upstream, later IDs shift and an ID
- * match can pair the wrong teams. Every ID match is therefore verified against
- * the teams it claims to describe; mismatches are reported in `conflicts` and
- * left untouched rather than writing a score onto the wrong fixture.
+ * Match IDs are positional (`w{week}d{day}m{index}`), so they shift if upstream
+ * reorders or reschedules matches. Every ID match is verified against its teams;
+ * mismatches go to `conflicts` and are never applied.
  */
 export function mergeMatchesWithLive(
   currentMatches: Match[],
@@ -348,7 +323,6 @@ export function mergeMatchesWithLive(
     const live = liveMap.get(existing.id)
     if (!live) return existing
 
-    // The ID is positional, so confirm it still refers to the same fixture.
     if (existing.teamA !== live.teamA || existing.teamB !== live.teamB) {
       conflicts.push({
         id: existing.id,

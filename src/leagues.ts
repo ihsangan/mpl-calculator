@@ -1,11 +1,6 @@
 import { ID_TEAMS, PH_TEAMS, MY_TEAMS, MCC_TEAMS } from "./teams"
 import type { LeagueMeta } from "./types"
 
-/**
- * Static league config only. Match schedules are fetched from
- * `GET /api/schedules` (Worker + D1) instead of being imported from
- * `src/schedule-*.json`.
- */
 export const LEAGUES: Record<string, LeagueMeta> = {
   ID: {
     id: "ID",

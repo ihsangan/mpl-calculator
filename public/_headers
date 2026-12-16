@@ -1,13 +1,5 @@
 /
-  # Cloudflare Fonts (on for both custom domains) serves /cf-fonts; preload it
-  # so the font starts downloading with the HTML. workers.dev serves no font
-  # here and is not a target.
-  Link: </cf-fonts/v/geist/5.3.0/latin/wght/normal.woff2>; rel="preload"; as="font"; type="font/woff2"; crossorigin
-  # Warm the schedule request while the JS bundle is still loading. as=fetch
-  # requires crossorigin; "anonymous" gives mode=cors + credentials
-  # same-origin, which matches the app's plain same-origin fetch(), so the
-  # preloaded response is reused instead of fetched twice.
+  Link: </cf-fonts/v/geist/5.3.1/latin/wght/normal.woff2>; rel="preload"; as="font"; type="font/woff2"; crossorigin
   Link: </api/schedule>; rel="preload"; as="fetch"; crossorigin="anonymous"
-  ! access-control-allow-origin
 /assets/*
   Cache-Control: public, max-age=2592000

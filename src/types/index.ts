@@ -32,11 +32,7 @@ export interface Probability {
   playoffs: string
   eliminated: string
   totalPlayoffs: string
-  /**
-   * Certainty flags derived from raw simulation counts, not the rounded
-   * percentage strings. A value like "100.00" can come from 99.995% and must
-   * not be read as mathematically guaranteed.
-   */
+  /** Derived from raw simulation counts: "100.00" can come from 99.995%. */
   top2Clinched: boolean
   playoffsClinched: boolean
   eliminatedOut: boolean
@@ -44,7 +40,6 @@ export interface Probability {
   worstRank: number
 }
 
-/** Static per-league config: teams and scoring rules, no match data. */
 export interface LeagueMeta {
   id: string
   name: string
@@ -52,7 +47,6 @@ export interface LeagueMeta {
   pointSystem?: "standard" | "three_point"
 }
 
-/** Schedule payload served by `GET /api/schedules`. */
 export interface ScheduleJson {
   LEAGUE_NAME: string
   CURRENT_WEEK: number
@@ -60,7 +54,6 @@ export interface ScheduleJson {
   ALL_MATCHES: Match[]
 }
 
-/** Static config joined with the schedule fetched from the API. */
 export interface LeagueConfig extends LeagueMeta {
   leagueName: string
   currentWeek: number

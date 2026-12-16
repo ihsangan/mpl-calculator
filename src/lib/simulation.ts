@@ -3,13 +3,7 @@ import { calculateStandings, isMatchPlayed } from "./standings"
 
 export type SimulationMode = "uniform" | "elo"
 
-/**
- * The ELO functions the simulation needs in `"elo"` mode.
- *
- * Injected rather than imported so the ELO module stays out of the entry and
- * worker bundles: callers load it with a dynamic `import()` only when ELO mode
- * is actually selected.
- */
+/** Injected so the ELO module stays out of the entry and worker bundles. */
 export interface EloEngine {
   calculateTeamElos: (matches: Match[], teams: Team[]) => Record<string, number>
   simulateBo3Match: (
@@ -18,12 +12,7 @@ export interface EloEngine {
   ) => { scoreA: number; scoreB: number }
 }
 
-/**
- * Load the ELO engine on demand.
- *
- * This dynamic import keeps `./elo` in its own chunk instead of the entry and
- * worker bundles, so visitors who never pick ELO mode never download it.
- */
+/** Dynamic import keeps `./elo` in its own chunk. */
 export const loadEloEngine = (): Promise<EloEngine> => import("./elo")
 
 const POSSIBLE_SCORES = [
@@ -34,31 +23,18 @@ const POSSIBLE_SCORES = [
 ]
 
 /**
- * Compute the maximum number of competitors that can finish with at least
- * `tMin` match wins, where `tMin` is the target's tally when it loses every
- * remaining match.
+ * Maximum number of competitors that can finish with at least `tMin` match
+ * wins, where `tMin` is the target's tally after losing every remaining match.
  *
- * Modeled after the classical Baseball Elimination network flow (Wayne 1999).
- * Each remaining match is a unit of capacity that can credit exactly one
- * winner, so mutual opponents cannot both be counted as winning their fixture.
+ * Baseball Elimination network flow: each remaining match has capacity 1 and
+ * credits one winner, so mutual opponents cannot both be counted. The target
+ * loses all remaining matches (so its matches only credit the opponent), and
+ * non-subset teams have no edge to the sink. The answer is the largest
+ * feasible subset plus competitors already at or above `tMin`.
  *
- * The target is assumed to lose all of its remaining matches, which is the
- * adversary's best case for the target's rank: every defeat hands a win to the
- * opponent while the target stays at `tMin`. Matches involving the target are
- * therefore kept in the network but can only credit the opponent. Non-subset
- * teams deliberately have no edge to the sink: a win for them would consume
- * match capacity without helping the subset reach `tMin`.
- *
- * A subset is feasible when its total required wins can be routed through
- * distinct remaining matches; the answer is the largest feasible subset, plus
- * the competitors already at or above `tMin`.
- *
- * When `tieBreakViable` is provided, a competitor that can only *tie* `tMin`
- * wins is only counted if it can provably out-rank the target on the
- * game-difference tiebreaker. A non-viable competitor must clear `tMin + 1`
- * wins to be counted at all. This keeps the bound sound (a counted competitor
- * really can finish above the target) while avoiding false "worst rank"
- * values that assume the target loses every tie it could actually win.
+ * A competitor who can only tie `tMin` counts only when `tieBreakViable`
+ * proves it out-ranks the target on game difference; otherwise it must clear
+ * `tMin + 1`. Keeps the bound sound without constructing ties the target wins.
  */
 function maxCompetitorsReachingWins(
   targetTeamId: string,
@@ -194,14 +170,9 @@ function maxCompetitorsReachingWins(
 }
 
 /**
- * Certified outer bounds on each team's final regular-season rank.
- *
- * The returned range is guaranteed to contain the true best/worst achievable
- * rank. For the standard point system, worst-rank bounds use network flow to
- * model mutual match capacity between competitors (Baseball Elimination),
- * preventing mutual opponents from both being counted as winners.
- *
- * These bounds are sound: a certainty badge is only ever shown when provably correct.
+ * Sound outer bounds on each team's final regular-season rank: guaranteed to
+ * contain the true best/worst achievable rank. Standard-system worst rank uses
+ * network flow so mutual opponents are not both counted as winners.
  */
 export const computeCertifiedRankBounds = (
   teams: Team[],
@@ -231,16 +202,10 @@ export const computeCertifiedRankBounds = (
     if (remaining[m.teamB] !== undefined) remaining[m.teamB] += 1
   })
 
-  // Tiebreaker viability for the standard system: a competitor that can tie
-  // the target's win tally must not finish behind it on game difference. The
-  // target's worst case is losing every remaining game 0-2; the competitor's
-  // best case is winning its required games 2-0 and losing any others 1-2.
-  //
-  // Ties on BOTH wins and game difference are deliberately treated as viable.
-  // Head-to-head cannot be evaluated pairwise once three or more teams tie:
-  // the pairwise results can cycle (A beat B, B beat C, C beat A), so who
-  // finishes higher depends on sort order, not on a single decisive series.
-  // Counting such ties as possible keeps worstRank an upper bound.
+  // Target's worst case is losing every remaining game 0-2; a competitor's best
+  // case is winning its required games 2-0 and losing the rest 1-2. Ties on
+  // BOTH wins and game difference count as viable: head-to-head cycles in
+  // multi-team ties, so treating them as certain would overstate bestRank.
   const viabilityFor = (targetId: string): Map<string, boolean> => {
     const map = new Map<string, boolean>()
     const tMin = primaryOf(targetId)
@@ -256,14 +221,9 @@ export const computeCertifiedRankBounds = (
     return map
   }
 
-  // "Guaranteed above" for the standard system: a competitor whose minimum
-  // wins already exceed the target's maximum is certainly above. A competitor
-  // whose minimum only ties the target's maximum is also certainly above when
-  // its worst-case game difference strictly beats the target's best case.
-  //
-  // Equal wins AND equal game difference is never counted: that falls to
-  // head-to-head, which is ambiguous in multi-team ties (see viabilityFor),
-  // so treating it as certain would overstate bestRank.
+  // A competitor whose minimum wins exceed the target's maximum is certainly
+  // above, as is one that ties it with strictly better worst-case game diff.
+  // Equal wins AND equal diff is never counted (head-to-head is ambiguous).
   const guaranteedAboveFor = (tId: string): number => {
     let count = 0
     const tMax = primaryOf(tId) + remaining[tId] * maxGainPerMatch
@@ -293,10 +253,6 @@ export const computeCertifiedRankBounds = (
 
     let worstRank: number
     if (pointSystem === "standard" && unplayed.length > 0) {
-      // Conflict-aware worst rank: how many competitors can simultaneously
-      // out-rank the target. Competitors that can only tie the target's wins
-      // are still counted, but only when they can win the game-difference
-      // tiebreaker; others must reach tMin + 1 wins.
       const maxCompetitors = maxCompetitorsReachingWins(
         t.id,
         tMin,
@@ -342,9 +298,6 @@ const createStats = (teams: Team[]): SimulationStats => {
   return stats
 }
 
-/**
- * ELO ratings plus the per-match sampler, prepared once per simulation run.
- */
 interface EloSimulation {
   ratings: Record<string, number>
   simulate: (eloA: number, eloB: number) => { scoreA: number; scoreB: number }
@@ -363,12 +316,7 @@ const prepareEloSimulation = (
   }
 }
 
-/**
- * Run `count` simulated seasons, accumulating finish counts into `stats`.
- *
- * Extracted so the synchronous and chunked entry points share one
- * implementation, keeping their results identical.
- */
+/** Shared by the sync and chunked entry points so results stay identical. */
 const accumulateIterations = (
   count: number,
   stats: SimulationStats,
@@ -435,8 +383,6 @@ const buildResult = (
   iterations: number,
   pointSystem: "standard" | "three_point"
 ): Record<string, Probability> => {
-  // Certified outer bounds on each team's final rank. These are sound, so a
-  // certainty badge is only ever shown when it is provably correct.
   const bounds = computeCertifiedRankBounds(teams, matches, pointSystem)
 
   const result: Record<string, Probability> = {}
@@ -456,9 +402,8 @@ const buildResult = (
       playoffs: lowerPct.toFixed(2),
       totalPlayoffs: totalPlayoffPct.toFixed(2),
       eliminated: elimPct.toFixed(2),
-      // Mathematical certainty: the certified rank bounds must prove the
-      // outcome outright. The Monte Carlo agreement check is retained as a
-      // cross-check so a bug in either path cannot silently assert certainty.
+      // Certainty needs both the certified rank bound and full agreement in
+      // the counts, so a bug in either path cannot assert it silently.
       top2Clinched: iterations > 0 && worstRank <= 2 && top2 === iterations,
       playoffsClinched:
         iterations > 0 && worstRank <= 6 && top2 + lowerBracket === iterations,
@@ -485,7 +430,6 @@ export const runMonteCarloSimulation = (
   const played = matches.filter((m) => isMatchPlayed(m))
   const unplayed = matches.filter((m) => !isMatchPlayed(m))
 
-  // If there are no unplayed matches, calculate exact standing once
   if (unplayed.length === 0) {
     const finalStandings = calculateStandings(matches, teams, pointSystem)
     const result: Record<string, Probability> = {}
@@ -509,8 +453,6 @@ export const runMonteCarloSimulation = (
     return result
   }
 
-  // Pre-calculate team ELOs if ELO mode is active. The engine is injected by
-  // the caller (worker or chunked fallback), which lazy-loads it on demand.
   if (mode === "elo" && !eloEngine) {
     throw new Error(
       "ELO mode requires an ELO engine; load it with loadEloEngine() first"
@@ -533,15 +475,9 @@ export const runMonteCarloSimulation = (
 }
 
 /**
- * Chunked simulation for the main-thread fallback.
- *
- * A Worker is preferred, but when one cannot be created the fallback previously
- * ran the entire loop synchronously, freezing the tab for the full duration
- * (tens of seconds at high iteration counts). This variant runs the same
- * iterations in slices and yields to the event loop between them, so the UI
- * stays responsive and `shouldCancel` can abandon an obsolete run.
- *
- * Returns `null` if the run was cancelled before completing.
+ * Main-thread fallback: runs the same iterations in slices, yielding between
+ * them so the UI stays responsive and `shouldCancel` can abandon an obsolete
+ * run. Returns `null` if cancelled before completing.
  */
 export const runMonteCarloSimulationAsync = async (
   matches: Match[],
@@ -560,8 +496,7 @@ export const runMonteCarloSimulationAsync = async (
     return runMonteCarloSimulation(matches, teams, 0, mode, pointSystem)
   }
 
-  // ELO mode fetches its engine chunk here, before the loop starts. The
-  // early return above runs first so a finished season never loads it.
+  // After the early return, so a finished season never loads the ELO chunk.
   const eloEngine = mode === "elo" ? await loadEloEngine() : null
   const eloSimulation = prepareEloSimulation(mode, played, teams, eloEngine)
 
@@ -584,7 +519,6 @@ export const runMonteCarloSimulationAsync = async (
     )
     completed += slice
 
-    // Yield so rendering, input, and cancellation can be processed.
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
 

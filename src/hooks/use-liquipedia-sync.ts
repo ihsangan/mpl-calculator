@@ -39,7 +39,6 @@ export function useLiquipediaSync({
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
   const [pendingUpdate, setPendingUpdate] = useState<MergeResult | null>(null)
 
-  // Default: Off (0) as requested (no initial check, lazy)
   const [autoSyncInterval, setAutoSyncIntervalState] = useState<number>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
@@ -48,12 +47,12 @@ export function useLiquipediaSync({
         return isNaN(parsed) || parsed < 0 ? 0 : parsed
       }
     } catch {
-      // Storage unavailable fallback
+      // Storage unavailable
     }
     return 0
   })
 
-  // Use refs to avoid stale closures in async callbacks and interval loops
+  // Refs avoid stale closures in async callbacks and interval loops.
   const matchesRef = useRef(matches)
   const leagueIdRef = useRef(leagueId)
   const hasScoreChangesRef = useRef(hasScoreChanges)
@@ -87,13 +86,12 @@ export function useLiquipediaSync({
     try {
       localStorage.setItem(STORAGE_KEY, String(clamped))
     } catch {
-      // Ignored
+      // Storage unavailable
     }
   }, [])
 
   const syncNow = useCallback(
     async (forceOverwrite = false): Promise<boolean> => {
-      // Abort any ongoing request
       if (activeAbortControllerRef.current) {
         activeAbortControllerRef.current.abort()
       }
@@ -106,7 +104,7 @@ export function useLiquipediaSync({
       setSyncMessage(null)
 
       try {
-        // LAZY-LOADED: Only import mediawiki parser and fetcher when triggered
+        // Lazy chunk: the parser is only imported when a sync is triggered.
         const { fetchMediaWikiLeague, mergeMatchesWithLive } =
           await import("@/lib/mediawiki")
 
@@ -141,7 +139,6 @@ export function useLiquipediaSync({
           return false
         }
 
-        // If user has custom score changes and didn't force overwrite, warn about conflict
         if (
           hasScoreChangesRef.current &&
           !forceOverwrite &&
@@ -155,7 +152,6 @@ export function useLiquipediaSync({
           return false
         }
 
-        // Apply merged results
         onUpdateMatchesRef.current(mergeResult.mergedMatches)
         setPendingUpdate(null)
         setSyncStatus("success")
@@ -208,12 +204,10 @@ export function useLiquipediaSync({
     setSyncMessage("Liquipedia updates dismissed. Custom scenario retained.")
   }, [])
 
-  // Auto-sync polling timer
   useEffect(() => {
     if (autoSyncInterval <= 0) return
 
     const timer = setInterval(() => {
-      // Skip background polling if document is hidden to conserve resources
       if (
         typeof document !== "undefined" &&
         document.visibilityState === "hidden"
@@ -229,7 +223,6 @@ export function useLiquipediaSync({
     }
   }, [autoSyncInterval, leagueId, syncNow])
 
-  // Cleanup pending abort on unmount
   useEffect(() => {
     return () => {
       if (activeAbortControllerRef.current) {

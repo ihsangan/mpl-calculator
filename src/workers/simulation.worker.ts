@@ -23,7 +23,6 @@ export interface SimulationWorkerResponse {
 self.onmessage = async (event: MessageEvent<SimulationWorkerRequest>) => {
   const { id, matches, teams, iterations, mode, pointSystem } = event.data
   try {
-    // The ELO engine is a separate chunk, fetched only when ELO mode is used.
     const eloEngine = mode === "elo" ? await loadEloEngine() : null
     const results = runMonteCarloSimulation(
       matches,

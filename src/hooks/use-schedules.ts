@@ -11,13 +11,7 @@ export interface UseSchedulesReturn {
   reload: () => void
 }
 
-/**
- * Load every league's schedule once from the Worker API.
- *
- * There is no polling: freshness comes from the Worker's cron trigger, which
- * refreshes D1 from Liquipedia. The in-app "Live Sync" button remains the
- * manual refresh path for the currently selected league.
- */
+/** Loads every league's schedule once from the Worker API; no polling. */
 export function useSchedules(): UseSchedulesReturn {
   const [schedules, setSchedules] = useState<Record<
     string,

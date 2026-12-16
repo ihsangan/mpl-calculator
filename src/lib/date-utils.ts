@@ -13,9 +13,6 @@ export interface TimeRemaining {
   isPast: boolean
 }
 
-/**
- * Check if a match has been postponed / rescheduled without confirmed schedule.
- */
 export function isMatchPostponed(match: Match, allMatches?: Match[]): boolean {
   if (isMatchPlayed(match)) {
     return false
@@ -27,7 +24,7 @@ export function isMatchPostponed(match: Match, allMatches?: Match[]): boolean {
     return false
   }
 
-  // Detect outlier dates in the same week (> 7 days from median date of that week)
+  // Outlier dates in the same week (> 7 days from the week's median date).
   if (allMatches && allMatches.length > 0) {
     const week = getWeekFromId(match.id)
     const weekMatches = allMatches.filter(
@@ -49,9 +46,6 @@ export function isMatchPostponed(match: Match, allMatches?: Match[]): boolean {
   return false
 }
 
-/**
- * Pick date string for a day group header, skipping postponed matches
- */
 export function getGroupDateLabel(
   groupMatches: Match[],
   allMatches?: Match[]
@@ -79,9 +73,6 @@ export function getGroupDateLabel(
   })
 }
 
-/**
- * Format match date into localized friendly string (e.g. "Jum, 14 Agu • 15:00" or "Fri, 14 Aug • 15:00")
- */
 export function formatMatchDate(dateStr?: string): string {
   if (!dateStr) return ""
   const date = new Date(dateStr)
@@ -99,9 +90,6 @@ export function formatMatchDate(dateStr?: string): string {
   return `${weekday}, ${day} ${month} • ${time}`
 }
 
-/**
- * Format only the time portion of a match (e.g. "15:00")
- */
 export function formatMatchTime(dateStr?: string): string {
   if (!dateStr) return ""
   const date = new Date(dateStr)
@@ -114,9 +102,6 @@ export function formatMatchTime(dateStr?: string): string {
   })
 }
 
-/**
- * Calculate match status: PLAYED, LIVE, TODAY, UPCOMING, POSTPONED
- */
 export function getMatchStatus(
   match: Match,
   allMatches?: Match[]
@@ -146,7 +131,6 @@ export function getMatchStatus(
     return "LIVE"
   }
 
-  // Check if today in local timezone
   const isSameDay =
     matchDate.getFullYear() === now.getFullYear() &&
     matchDate.getMonth() === now.getMonth() &&
@@ -161,21 +145,16 @@ export function getMatchStatus(
   return "UPCOMING"
 }
 
-/**
- * Find the closest next upcoming unplayed match
- */
 export function getNextUpcomingMatch(matches: Match[]): Match | null {
   const unplayed = matches.filter((m) => !isMatchPlayed(m))
   if (unplayed.length === 0) return null
 
   const now = new Date().getTime()
 
-  // Find unplayed matches with future or active live dates
   const withValidDates = unplayed
     .filter((m) => m.date && !isNaN(new Date(m.date).getTime()))
     .sort((a, b) => new Date(a.date!).getTime() - new Date(b.date!).getTime())
 
-  // Prioritize non-postponed match currently LIVE or in the future
   const nextFuture = withValidDates.find(
     (m) =>
       !isMatchPostponed(m, matches) &&
@@ -186,7 +165,6 @@ export function getNextUpcomingMatch(matches: Match[]): Match | null {
     return nextFuture
   }
 
-  // Fallback: any future match (even if postponed)
   const anyFuture = withValidDates.find(
     (m) => new Date(m.date!).getTime() + 2.5 * 60 * 60 * 1000 > now
   )
@@ -194,13 +172,9 @@ export function getNextUpcomingMatch(matches: Match[]): Match | null {
     return anyFuture
   }
 
-  // Fallback to the first unplayed match in schedule order
   return unplayed[0] || null
 }
 
-/**
- * Calculate time remaining from now until target date
- */
 export function getTimeRemaining(targetDateStr?: string): TimeRemaining {
   const PAST: TimeRemaining = {
     totalMs: 0,

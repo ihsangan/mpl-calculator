@@ -62,7 +62,6 @@ export const MatchCard: React.FC<MatchCardProps> = ({
       }`}
     >
       <div className="flex items-center gap-2">
-        {/* Team A */}
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           <span
             className={`truncate text-right text-xs sm:text-sm ${teamAColor}`}
@@ -81,7 +80,6 @@ export const MatchCard: React.FC<MatchCardProps> = ({
           </div>
         </div>
 
-        {/* Score Select */}
         <div className="w-[78px] shrink-0">
           <Select
             value={currentValue}
@@ -107,7 +105,6 @@ export const MatchCard: React.FC<MatchCardProps> = ({
           </Select>
         </div>
 
-        {/* Team B */}
         <div className="flex min-w-0 flex-1 items-center justify-start gap-2">
           <div className="flex h-5 w-6 shrink-0 items-center justify-center">
             {teamBLogo ? (
@@ -127,7 +124,6 @@ export const MatchCard: React.FC<MatchCardProps> = ({
         </div>
       </div>
 
-      {/* Match Scheduled Time & Status */}
       {(status === "POSTPONED" ||
         formattedTime ||
         (!played && (status === "LIVE" || status === "TODAY"))) && (

@@ -11,7 +11,7 @@ export function ThemeToggle() {
     } else if (theme === "light") {
       setTheme("dark")
     } else {
-      // system theme - toggle based on current resolved theme
+      // Toggle from the resolved theme when following "system".
       const isDark = document.documentElement.classList.contains("dark")
       setTheme(isDark ? "light" : "dark")
     }

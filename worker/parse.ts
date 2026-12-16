@@ -1,6 +1,6 @@
 /**
- * Liquipedia OpenAPI v3 parsing, ported from the old CLI (`liquipedia.ts`) so it
- * can run inside the Worker. Everything here is runtime-agnostic: no `node:*`.
+ * Liquipedia OpenAPI v3 parsing. Everything here is runtime-agnostic: no
+ * `node:*`, so it runs on workerd.
  */
 
 const API_ENDPOINT = "https://api.liquipedia.net/api/v3/match"
@@ -22,9 +22,7 @@ export class LiquipediaHttpError extends Error {
 }
 
 export interface LeagueSourceConfig {
-  /** Liquipedia page name, also the OpenAPI `pagename` condition. */
   page: string
-  /** League name used when no stored schedule exists yet. */
   defaultLeagueName: string
 }
 
@@ -189,7 +187,6 @@ export function normalizeTeam(name?: string, shortname?: string): string {
   return (shortname || name || "").trim().toUpperCase()
 }
 
-/** Week number from bracket data, falling back to the bracket/match id. */
 export function extractWeekNumber(
   bdata?: ApiMatch["match2bracketdata"],
   match2id?: string,
@@ -215,7 +212,6 @@ export function extractWeekNumber(
   return 1
 }
 
-/** Day number from the inherited header, else the header. */
 export function extractDayNumber(
   inheritedHeader?: string,
   header?: string
@@ -303,7 +299,7 @@ export function parseApiMatches(apiMatches: ApiMatch[]): MatchData[] {
         ? opp2.score
         : parseInt(String(opp2.score || 0), 10) || 0
 
-    // Count map winners from match2games if available
+    // match2games[].winner overrides the opponent score.
     const games = m.match2games || []
     if (games.length > 0) {
       let s1 = 0
@@ -318,14 +314,12 @@ export function parseApiMatches(apiMatches: ApiMatch[]): MatchData[] {
       }
     }
 
-    // Only accept decided Bo3 matches where one team has reached 2 wins.
-    // Incomplete/in-progress/unplayed matches (e.g. 1-0, 0-1, 1-1, -1) remain 0-0 (unplayed).
+    // Only decided Bo3s count; in-progress or negative scores stay 0-0.
     if (Math.max(scoreA, scoreB) < 2 || scoreA < 0 || scoreB < 0) {
       scoreA = 0
       scoreB = 0
     }
 
-    // Extract match date as ISO UTC
     let matchDate: string | undefined
     if (m.date) {
       const parsed = new Date(m.date.replace(" ", "T") + "Z")
@@ -358,7 +352,6 @@ export function parseApiMatches(apiMatches: ApiMatch[]): MatchData[] {
   return parsedMatches
 }
 
-/** A stored schedule reduced to what the merge step needs. */
 export interface ExistingSchedule {
   leagueName: string
   lastUpdated: string
@@ -372,8 +365,6 @@ function weekFromMatchId(id: string): number {
 /**
  * Build a schedule from freshly parsed matches, inheriting the stored
  * `postponed` flag for matches that are still unplayed.
- *
- * Pure: the caller loads the existing rows and persists the result.
  */
 export function buildSchedule(
   leagueKey: string,

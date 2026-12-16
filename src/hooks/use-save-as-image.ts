@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState } from "react"
 
 export interface SaveAsImageOptions {
-  /** Custom export width in pixels (e.g. 520, 560, 600). Defaults to compact auto-fit (~540px). */
+  /** Minimum export width in pixels; defaults to compact auto-fit (~540px). */
   width?: number
-  /** Resolution scale multiplier (default: 2 for high-DPI output) */
+  /** Resolution scale multiplier (default: 2). */
   scale?: number
 }
 
@@ -17,7 +17,7 @@ export function useSaveAsImage(filename: string, options?: SaveAsImageOptions) {
 
     setIsExporting(true)
 
-    // Measure table and content width to prevent cropping when columns expand
+    // Measure the unwrapped table width so columns are never cropped.
     const tableEl = el.querySelector("table")
     let minContentWidth = 0
     if (tableEl) {
@@ -54,7 +54,6 @@ export function useSaveAsImage(filename: string, options?: SaveAsImageOptions) {
     )
     const contentWidth = minContentWidth > 0 ? minContentWidth : fallbackWidth
 
-    // Compact target width: at least 540px (or custom width), expanding as needed so content is never cropped
     const minTargetWidth = options?.width ?? 540
     const targetWidth = Math.max(
       minTargetWidth,
@@ -64,7 +63,7 @@ export function useSaveAsImage(filename: string, options?: SaveAsImageOptions) {
     const isDark = document.documentElement.classList.contains("dark")
 
     try {
-      // Dynamically load html2canvas-pro only when user clicks Save as Image
+      // Dynamic import keeps html2canvas-pro out of the main bundle.
       const html2canvas = (await import("html2canvas-pro")).default
 
       const canvas = await html2canvas(el, {
@@ -78,13 +77,11 @@ export function useSaveAsImage(filename: string, options?: SaveAsImageOptions) {
         windowWidth: targetWidth + 40,
         width: targetWidth,
         onclone: (_clonedDoc, clonedEl) => {
-          // A. Hide elements marked with data-capture-hide (buttons, iteration inputs)
           const hideNodes = clonedEl.querySelectorAll("[data-capture-hide]")
           hideNodes.forEach((node) => {
             ;(node as HTMLElement).style.display = "none"
           })
 
-          // B. Expand all scrollable containers so nothing is cropped
           const overflowNodes = clonedEl.querySelectorAll(
             ".overflow-x-auto, [class*='overflow-x'], [class*='overflow-y']"
           )
@@ -98,7 +95,6 @@ export function useSaveAsImage(filename: string, options?: SaveAsImageOptions) {
             hNode.style.width = "100%"
           })
 
-          // C. Set cloned element to precise target width
           clonedEl.style.width = `${targetWidth}px`
           clonedEl.style.minWidth = `${targetWidth}px`
           clonedEl.style.maxWidth = `${targetWidth}px`
@@ -106,7 +102,6 @@ export function useSaveAsImage(filename: string, options?: SaveAsImageOptions) {
           clonedEl.style.boxSizing = "border-box"
           clonedEl.style.margin = "0"
 
-          // D. Make table full width within the card
           const clonedTable = clonedEl.querySelector("table")
           if (clonedTable) {
             clonedTable.style.width = "100%"
