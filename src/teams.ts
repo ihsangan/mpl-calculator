@@ -1,197 +1,250 @@
 import type { Team } from "./types"
 
+export type LeagueId = "ID" | "PH" | "MY" | "MCC"
+
+export interface LeagueTeam extends Team {
+  league: LeagueId
+}
+
 const cdnBase = `${window.location.origin}/cdn-cgi/image/f=webp/https://res.cloudinary.com/isans/image/upload`
 const imgPre = `${cdnBase}/q_auto:eco,f_webp,h_75/teams/`
 
-export const ID_TEAMS: Team[] = [
-  {
-    id: "TLID",
-    name: "Team Liquid ID",
-    logo: `${imgPre}liquid_lightmode`,
-    logoDark: `${imgPre}liquid_darkmode`,
-  },
-  {
-    id: "ONIC",
-    name: "ONIC Esports",
-    logo: `${imgPre}onic_lightmode`,
-    logoDark: `${imgPre}onic`,
-  },
-  {
-    id: "DEWA",
-    name: "Dewa United Esports",
-    logo: `${imgPre}dewa`,
-  },
-  {
-    id: "AE",
-    name: "Alter Ego Esports",
-    logo: `${imgPre}ae`,
-  },
-  {
-    id: "BTR",
-    name: "Bigetron by Vitality",
-    logo: `${imgPre}btrvit`,
-    logoDark: `${imgPre}btrvit_darkmode`,
-  },
-  {
-    id: "EVOS",
-    name: "EVOS Esports",
-    logo: `${imgPre}evos`,
-  },
-  {
-    id: "NAVI",
-    name: "Natus Vincere",
-    logo: `${imgPre}navi_lightmode`,
-    logoDark: `${imgPre}navi_darkmode`,
-  },
-  {
-    id: "GEEK",
-    name: "Geek Fam ID",
-    logo: `${imgPre}geek`,
-  },
-  {
-    id: "RRQ",
-    name: "RRQ Hoshi",
-    logo: `${cdnBase}/q_auto:eco,f_webp,h_75,w_97,c_pad/teams/rrq`,
-  },
-]
+const logo = (file: string) => `${imgPre}${file}`
+const paddedLogo = (file: string, width: number) =>
+  `${cdnBase}/q_auto:eco,f_webp,h_75,w_${width},c_pad/teams/${file}`
+const negatedLogo = (file: string) =>
+  `${cdnBase}/q_auto:eco,f_webp,h_75,e_negate/teams/${file}`
 
-export const PH_TEAMS: Team[] = [
-  {
-    id: "APBR",
-    name: "AP.Bren",
-    logo: `${imgPre}apbren`,
-  },
-  {
-    id: "RORA",
-    name: "Aurora Gaming PH",
-    logo: `${imgPre}aurora`,
-  },
-  {
-    id: "FLCN",
-    name: "Team Falcons PH",
-    logo: `${imgPre}falcons`,
-  },
-  {
-    id: "ONIC",
-    name: "ONIC Philippines",
-    logo: `${imgPre}onph_lightmode`,
-    logoDark: `${imgPre}onph`,
-  },
-  {
-    id: "OMG",
-    name: "Smart Omega",
-    logo: `${imgPre}omega_lightmode`,
-    logoDark: `${imgPre}omega_darkmode`,
-  },
-  {
-    id: "TLPH",
-    name: "Team Liquid PH",
-    logo: `${imgPre}liquid_lightmode`,
-    logoDark: `${imgPre}liquid_darkmode`,
-  },
-  {
-    id: "TWIS",
-    name: "Twisted Minds PH",
-    logo: `${cdnBase}/q_auto:eco,f_webp,h_75,w_93,c_pad/teams/twisted`,
-  },
-  {
-    id: "TNC",
-    name: "TNC Pro Team",
-    logo: `${imgPre}tnc`,
-  },
-]
+const liquidLogo = {
+  logo: logo("liquid_lightmode"),
+  logoDark: logo("liquid_darkmode"),
+}
 
-export const MY_TEAMS: Team[] = [
+const bigetronLogo = {
+  logo: logo("btrvit"),
+  logoDark: logo("btrvit_darkmode"),
+}
+
+const rrqLogo = {
+  logo: paddedLogo("rrq", 97),
+}
+
+export const TEAMS: LeagueTeam[] = [
   {
+    league: "MY",
     id: "AC",
     name: "AC Esports",
-    logo: `${imgPre}ac`,
+    logo: logo("ac"),
   },
   {
+    league: "ID",
+    id: "AE",
+    name: "Alter Ego Esports",
+    logo: logo("ae"),
+  },
+  {
+    league: "PH",
+    id: "APBR",
+    name: "AP.Bren",
+    logo: logo("apbren"),
+  },
+  {
+    league: "MCC",
+    id: "ARV",
+    name: "Aurevia Team",
+    logo: logo("aurevia"),
+  },
+  {
+    league: "PH",
+    id: "RORA",
+    name: "Aurora Gaming PH",
+    logo: logo("aurora"),
+  },
+  {
+    league: "MY",
     id: "BTRM",
     name: "Bigetron MY by VIT",
-    logo: `${imgPre}btrvit`,
-    logoDark: `${imgPre}btrvit_darkmode`,
+    ...bigetronLogo,
   },
   {
+    league: "ID",
+    id: "BTR",
+    name: "Bigetron by Vitality",
+    ...bigetronLogo,
+  },
+  {
+    league: "MCC",
+    id: "CH",
+    name: "CyberHero",
+    logo: logo("ch_lightmode"),
+    logoDark: logo("ch_darkmode"),
+  },
+  {
+    league: "ID",
+    id: "DEWA",
+    name: "Dewa United Esports",
+    logo: logo("dewa"),
+  },
+  {
+    league: "ID",
+    id: "EVOS",
+    name: "EVOS Esports",
+    logo: logo("evos"),
+  },
+  {
+    league: "ID",
+    id: "GEEK",
+    name: "Geek Fam ID",
+    logo: logo("geek"),
+  },
+  {
+    league: "MY",
     id: "iG",
     name: "Invictus Gaming",
-    logo: `${imgPre}invictus`,
-    logoDark: `${cdnBase}/q_auto:eco,f_webp,h_75,e_negate/teams/invictus`,
+    logo: logo("invictus"),
+    logoDark: negatedLogo("invictus"),
   },
   {
-    id: "TR",
-    name: "Team Rey",
-    logo: `${imgPre}tr`,
+    league: "MCC",
+    id: "LVL",
+    name: "Level UP",
+    logo: logo("level_up"),
   },
   {
-    id: "VMS",
-    name: "Team Vamos",
-    logo: `${imgPre}vamos_lightmode`,
-    logoDark: `${imgPre}vamos_darkmode`,
+    league: "ID",
+    id: "NAVI",
+    name: "Natus Vincere",
+    logo: logo("navi_lightmode"),
+    logoDark: logo("navi_darkmode"),
   },
   {
+    league: "MCC",
+    id: "OMNX",
+    name: "Omnix",
+    logo: logo("omnix_lightmode"),
+    logoDark: logo("omnix_darkmode"),
+  },
+  {
+    league: "ID",
+    id: "ONIC",
+    name: "ONIC Esports",
+    logo: logo("onic_lightmode"),
+    logoDark: logo("onic"),
+  },
+  {
+    league: "PH",
+    id: "ONIC",
+    name: "ONIC Philippines",
+    logo: logo("onph_lightmode"),
+    logoDark: logo("onph"),
+  },
+  {
+    league: "MCC",
+    id: "RKZ",
+    name: "RAKUZAN",
+    logo: logo("rkz_lightmode"),
+    logoDark: logo("rkz_darkmode"),
+  },
+  {
+    league: "ID",
+    id: "RRQ",
+    name: "RRQ Hoshi",
+    ...rrqLogo,
+  },
+  {
+    league: "MY",
     id: "RRQ",
     name: "RRQ Tora",
-    logo: `${cdnBase}/q_auto:eco,f_webp,h_75,w_97,c_pad/teams/rrq`,
+    ...rrqLogo,
   },
   {
+    league: "MCC",
+    id: "RUNE",
+    name: "Rune Eaters",
+    logo: logo("rune_lightmode"),
+    logoDark: logo("rune_darkmode"),
+  },
+  {
+    league: "MY",
     id: "SRG",
     name: "Selangor Red Giant",
-    logo: `${imgPre}srg`,
+    logo: logo("srg"),
   },
   {
+    league: "PH",
+    id: "OMG",
+    name: "Smart Omega",
+    logo: logo("omega_lightmode"),
+    logoDark: logo("omega_darkmode"),
+  },
+  {
+    league: "PH",
+    id: "FLCN",
+    name: "Team Falcons PH",
+    logo: logo("falcons"),
+  },
+  {
+    league: "MY",
     id: "FL",
     name: "Team Flash",
-    logo: `${imgPre}flash`,
+    logo: logo("flash"),
+  },
+  {
+    league: "ID",
+    id: "TLID",
+    name: "Team Liquid ID",
+    ...liquidLogo,
+  },
+  {
+    league: "PH",
+    id: "TLPH",
+    name: "Team Liquid PH",
+    ...liquidLogo,
+  },
+  {
+    league: "MY",
+    id: "TR",
+    name: "Team Rey",
+    logo: logo("tr"),
+  },
+  {
+    league: "MCC",
+    id: "TS",
+    name: "Team Spirit",
+    logo: logo("ts_lightmode"),
+    logoDark: logo("ts_darkmode"),
+  },
+  {
+    league: "MY",
+    id: "VMS",
+    name: "Team Vamos",
+    logo: logo("vamos_lightmode"),
+    logoDark: logo("vamos_darkmode"),
+  },
+  {
+    league: "MCC",
+    id: "YNDX",
+    name: "Team Yandex",
+    logo: logo("team_yandex_lightmode"),
+    logoDark: logo("team_yandex_darkmode"),
+  },
+  {
+    league: "PH",
+    id: "TNC",
+    name: "TNC Pro Team",
+    logo: logo("tnc"),
+  },
+  {
+    league: "PH",
+    id: "TWIS",
+    name: "Twisted Minds PH",
+    logo: paddedLogo("twisted", 93),
   },
 ]
 
-export const MCC_TEAMS: Team[] = [
-  {
-    id: "TS",
-    name: "Team Spirit",
-    logo: `${imgPre}ts_lightmode`,
-    logoDark: `${imgPre}ts_darkmode`,
-  },
-  {
-    id: "YNDX",
-    name: "Team Yandex",
-    logo: `${imgPre}team_yandex_lightmode`,
-    logoDark: `${imgPre}team_yandex_darkmode`,
-  },
-  {
-    id: "LVL",
-    name: "Level UP",
-    logo: `${imgPre}level_up`,
-  },
-  {
-    id: "RKZ",
-    name: "RAKUZAN",
-    logo: `${imgPre}rkz_lightmode`,
-    logoDark: `${imgPre}rkz_darkmode`,
-  },
-  {
-    id: "ARV",
-    name: "Aurevia Team",
-    logo: `${imgPre}aurevia`,
-  },
-  {
-    id: "CH",
-    name: "CyberHero",
-    logo: `${imgPre}ch_lightmode`,
-    logoDark: `${imgPre}ch_darkmode`,
-  },
-  {
-    id: "RUNE",
-    name: "Rune Eaters",
-    logo: `${imgPre}rune_lightmode`,
-    logoDark: `${imgPre}rune_darkmode`,
-  },
-  {
-    id: "OMNX",
-    name: "Omnix",
-    logo: `${imgPre}omnix_lightmode`,
-    logoDark: `${imgPre}omnix_darkmode`,
-  },
-]
+export const TEAMS_BY_LEAGUE: Record<LeagueId, Team[]> = {
+  ID: TEAMS.filter((team) => team.league === "ID"),
+  PH: TEAMS.filter((team) => team.league === "PH"),
+  MY: TEAMS.filter((team) => team.league === "MY"),
+  MCC: TEAMS.filter((team) => team.league === "MCC"),
+}

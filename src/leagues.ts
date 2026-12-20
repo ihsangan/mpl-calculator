@@ -1,29 +1,29 @@
-import { ID_TEAMS, PH_TEAMS, MY_TEAMS, MCC_TEAMS } from "./teams"
+import { TEAMS_BY_LEAGUE } from "./teams"
 import type { LeagueMeta } from "./types"
 
 export const LEAGUES: Record<string, LeagueMeta> = {
   ID: {
     id: "ID",
     name: "Indonesia",
-    teams: ID_TEAMS,
+    teams: TEAMS_BY_LEAGUE.ID,
     pointSystem: "standard",
   },
   PH: {
     id: "PH",
     name: "Philippines",
-    teams: PH_TEAMS,
+    teams: TEAMS_BY_LEAGUE.PH,
     pointSystem: "standard",
   },
   MY: {
     id: "MY",
     name: "Malaysia",
-    teams: MY_TEAMS,
+    teams: TEAMS_BY_LEAGUE.MY,
     pointSystem: "standard",
   },
   MCC: {
     id: "MCC",
     name: "EECA",
-    teams: MCC_TEAMS,
+    teams: TEAMS_BY_LEAGUE.MCC,
     pointSystem: "three_point",
   },
 }
