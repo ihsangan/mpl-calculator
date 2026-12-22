@@ -1,6 +1,7 @@
 import React from "react"
 import { RefreshCw } from "lucide-react"
 import { LEAGUE_OPTIONS } from "@/leagues"
+import { SEASONS } from "@/seasons"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,6 +16,8 @@ interface HeaderProps {
   leagueName: string
   selectedLeague: string
   onLeagueChange: (leagueId: string) => void
+  selectedSeason: number
+  onSeasonChange: (season: number) => void
   isSyncing?: boolean
   autoSyncInterval?: number
   lastSyncTime?: Date | null
@@ -25,6 +28,8 @@ export const Header: React.FC<HeaderProps> = ({
   leagueName,
   selectedLeague,
   onLeagueChange,
+  selectedSeason,
+  onSeasonChange,
   isSyncing = false,
   autoSyncInterval = 0,
   lastSyncTime = null,
@@ -84,25 +89,47 @@ export const Header: React.FC<HeaderProps> = ({
           </p>
         </div>
 
-        <div className="w-full max-w-xs">
-          <Select value={selectedLeague} onValueChange={onLeagueChange}>
-            <SelectTrigger
-              aria-label="Select league"
-              className="h-9 w-full text-sm font-semibold"
+        <div className="flex w-full max-w-md flex-wrap gap-2">
+          <div className="min-w-0 flex-1">
+            <Select value={selectedLeague} onValueChange={onLeagueChange}>
+              <SelectTrigger
+                aria-label="Select league"
+                className="h-9 w-full text-sm font-semibold"
+              >
+                <SelectValue placeholder="Select league" />
+              </SelectTrigger>
+              <SelectContent>
+                {LEAGUE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    <span className="font-mono text-xs font-bold tracking-wider">
+                      {option.value}
+                    </span>
+                    <span>{option.label}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="min-w-0 flex-1">
+            <Select
+              value={String(selectedSeason)}
+              onValueChange={(value) => onSeasonChange(Number(value))}
             >
-              <SelectValue placeholder="Select league" />
-            </SelectTrigger>
-            <SelectContent>
-              {LEAGUE_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  <span className="font-mono text-xs font-bold tracking-wider">
-                    {option.value}
-                  </span>
-                  <span>{option.label}</span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                aria-label="Select season"
+                className="h-9 w-full text-sm font-semibold"
+              >
+                <SelectValue placeholder="Select season" />
+              </SelectTrigger>
+              <SelectContent>
+                {SEASONS.map((season) => (
+                  <SelectItem key={season.id} value={String(season.id)}>
+                    {season.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
     </header>

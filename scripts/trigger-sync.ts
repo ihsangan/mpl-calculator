@@ -5,6 +5,8 @@
  * Env (from `.env` or the shell):
  *   SYNC_URL   base URL of the deployment, e.g. https://mpl.isan.eu.org
  *   SYNC_TOKEN bearer token matching the Worker's SYNC_TOKEN secret
+ *
+ * Optional argument: `--season=17` (defaults to the current season).
  */
 
 // Native Node .env loading; absent in CI is fine.
@@ -43,7 +45,19 @@ async function main() {
     process.exit(1)
   }
 
-  const response = await fetch(`${baseUrl}/api/sync`, {
+  const seasonArg = process.argv
+    .find((arg) => arg.startsWith("--season="))
+    ?.split("=")[1]
+  const syncUrl = new URL(`${baseUrl}/api/sync`)
+  if (seasonArg) {
+    if (!/^\d+$/.test(seasonArg)) {
+      console.error(`Error: invalid --season '${seasonArg}'.`)
+      process.exit(1)
+    }
+    syncUrl.searchParams.set("season", seasonArg)
+  }
+
+  const response = await fetch(syncUrl, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
   })
@@ -59,7 +73,10 @@ async function main() {
     process.exit(1)
   }
 
-  console.log(`Fetched ${body.fetched ?? 0} matches from Liquipedia`)
+  const seasonLabel = seasonArg ? `season ${seasonArg}` : "current season"
+  console.log(
+    `Fetched ${body.fetched ?? 0} matches from Liquipedia (${seasonLabel})`
+  )
   for (const league of body.results ?? []) {
     if (league.ok) {
       console.log(

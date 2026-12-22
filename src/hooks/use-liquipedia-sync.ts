@@ -6,6 +6,7 @@ export type SyncStatus = "idle" | "syncing" | "success" | "error"
 
 interface UseLiquipediaSyncOptions {
   leagueId: string
+  season: number
   matches: Match[]
   hasScoreChanges: boolean
   onUpdateMatches: (newMatches: Match[]) => void
@@ -29,6 +30,7 @@ const STORAGE_KEY = "mpl-auto-sync"
 
 export function useLiquipediaSync({
   leagueId,
+  season,
   matches,
   hasScoreChanges,
   onUpdateMatches,
@@ -55,12 +57,14 @@ export function useLiquipediaSync({
   // Refs avoid stale closures in async callbacks and interval loops.
   const matchesRef = useRef(matches)
   const leagueIdRef = useRef(leagueId)
+  const seasonRef = useRef(season)
   const hasScoreChangesRef = useRef(hasScoreChanges)
   const onUpdateMatchesRef = useRef(onUpdateMatches)
 
   useEffect(() => {
     matchesRef.current = matches
     leagueIdRef.current = leagueId
+    seasonRef.current = season
     hasScoreChangesRef.current = hasScoreChanges
     onUpdateMatchesRef.current = onUpdateMatches
   })
@@ -111,7 +115,8 @@ export function useLiquipediaSync({
         const targetLeague = leagueIdRef.current
         const remoteData = await fetchMediaWikiLeague(
           targetLeague,
-          abortController.signal
+          abortController.signal,
+          seasonRef.current
         )
 
         // A league switch aborts this request; do not merge its fixtures into
@@ -221,7 +226,7 @@ export function useLiquipediaSync({
     return () => {
       clearInterval(timer)
     }
-  }, [autoSyncInterval, leagueId, syncNow])
+  }, [autoSyncInterval, leagueId, season, syncNow])
 
   useEffect(() => {
     return () => {

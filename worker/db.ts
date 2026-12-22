@@ -1,7 +1,9 @@
 import type { MatchData, ScheduleJson } from "./parse.ts"
+import { DEFAULT_SEASON } from "./parse.ts"
 
 export interface LeagueRow {
   league_key: string
+  season: number
   league_name: string
   current_week: number
   last_updated: string
@@ -10,6 +12,7 @@ export interface LeagueRow {
 
 export interface MatchRow {
   league_key: string
+  season: number
   id: string
   team_a: string
   team_b: string
@@ -34,14 +37,21 @@ export async function getScheduleVersion(db: D1Database): Promise<string> {
   return row?.version ?? "0"
 }
 
-/** All schedules, keyed by the uppercase league ID the frontend uses. */
+/** All schedules of one season, keyed by the uppercase league ID the frontend uses. */
 export async function getAllSchedules(
-  db: D1Database
+  db: D1Database,
+  season: number = DEFAULT_SEASON
 ): Promise<Record<string, ScheduleJson>> {
   const [leagues, matches] = await Promise.all([
-    db.prepare("SELECT * FROM leagues ORDER BY league_key").all<LeagueRow>(),
     db
-      .prepare("SELECT * FROM matches ORDER BY league_key, sort_index")
+      .prepare("SELECT * FROM leagues WHERE season = ? ORDER BY league_key")
+      .bind(season)
+      .all<LeagueRow>(),
+    db
+      .prepare(
+        "SELECT * FROM matches WHERE season = ? ORDER BY league_key, sort_index"
+      )
+      .bind(season)
       .all<MatchRow>(),
   ])
 
@@ -64,17 +74,20 @@ export async function getAllSchedules(
 
 export async function getSchedule(
   db: D1Database,
-  leagueKey: string
+  leagueKey: string,
+  season: number = DEFAULT_SEASON
 ): Promise<ScheduleJson | null> {
   const league = await db
-    .prepare("SELECT * FROM leagues WHERE league_key = ?")
-    .bind(leagueKey)
+    .prepare("SELECT * FROM leagues WHERE league_key = ? AND season = ?")
+    .bind(leagueKey, season)
     .first<LeagueRow>()
   if (!league) return null
 
   const matches = await db
-    .prepare("SELECT * FROM matches WHERE league_key = ? ORDER BY sort_index")
-    .bind(leagueKey)
+    .prepare(
+      "SELECT * FROM matches WHERE league_key = ? AND season = ? ORDER BY sort_index"
+    )
+    .bind(leagueKey, season)
     .all<MatchRow>()
 
   return toScheduleJson(league, matches.results ?? [])
@@ -83,13 +96,14 @@ export async function getSchedule(
 /** Existing schedule in the shape `buildSchedule` expects, or null. */
 export async function readExisting(
   db: D1Database,
-  leagueKey: string
+  leagueKey: string,
+  season: number = DEFAULT_SEASON
 ): Promise<{
   leagueName: string
   lastUpdated: string
   matches: MatchData[]
 } | null> {
-  const schedule = await getSchedule(db, leagueKey)
+  const schedule = await getSchedule(db, leagueKey, season)
   if (!schedule) return null
   return {
     leagueName: schedule.LEAGUE_NAME,
@@ -102,15 +116,18 @@ export async function readExisting(
 export async function replaceLeague(
   db: D1Database,
   leagueKey: string,
+  season: number,
   schedule: ScheduleJson
 ): Promise<void> {
   const statements = [
-    db.prepare("DELETE FROM matches WHERE league_key = ?").bind(leagueKey),
+    db
+      .prepare("DELETE FROM matches WHERE league_key = ? AND season = ?")
+      .bind(leagueKey, season),
     db
       .prepare(
-        `INSERT INTO leagues (league_key, league_name, current_week, last_updated, synced_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(league_key) DO UPDATE SET
+        `INSERT INTO leagues (league_key, season, league_name, current_week, last_updated, synced_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(league_key, season) DO UPDATE SET
            league_name  = excluded.league_name,
            current_week = excluded.current_week,
            last_updated = excluded.last_updated,
@@ -118,6 +135,7 @@ export async function replaceLeague(
       )
       .bind(
         leagueKey,
+        season,
         schedule.LEAGUE_NAME,
         schedule.CURRENT_WEEK,
         schedule.LAST_UPDATED,
@@ -130,11 +148,12 @@ export async function replaceLeague(
       db
         .prepare(
           `INSERT INTO matches
-             (league_key, id, team_a, team_b, score_a, score_b, date, postponed, sort_index)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             (league_key, season, id, team_a, team_b, score_a, score_b, date, postponed, sort_index)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           leagueKey,
+          season,
           match.id,
           match.teamA,
           match.teamB,

@@ -4,6 +4,7 @@ export type LeagueId = "ID" | "PH" | "MY" | "MCC"
 
 export interface LeagueTeam extends Team {
   league: LeagueId
+  seasons?: number[]
 }
 
 const cdnBase = `${window.location.origin}/cdn-cgi/image/f=webp/https://res.cloudinary.com/isans/image/upload`
@@ -29,24 +30,36 @@ const rrqLogo = {
   logo: paddedLogo("rrq", 97),
 }
 
+const bothSeasons = [17, 18]
+
 export const TEAMS: LeagueTeam[] = [
   {
     league: "MY",
     id: "AC",
     name: "AC Esports",
     logo: logo("ac"),
+    seasons: bothSeasons,
   },
   {
     league: "ID",
     id: "AE",
     name: "Alter Ego Esports",
     logo: logo("ae"),
+    seasons: bothSeasons,
+  },
+  {
+    league: "MCC",
+    id: "AF",
+    name: "Aura Farmers",
+    logo: "",
+    seasons: [17],
   },
   {
     league: "PH",
     id: "APBR",
     name: "AP.Bren",
     logo: logo("apbren"),
+    seasons: bothSeasons,
   },
   {
     league: "MCC",
@@ -59,18 +72,21 @@ export const TEAMS: LeagueTeam[] = [
     id: "RORA",
     name: "Aurora Gaming PH",
     logo: logo("aurora"),
+    seasons: bothSeasons,
   },
   {
     league: "MY",
     id: "BTRM",
     name: "Bigetron MY by VIT",
     ...bigetronLogo,
+    seasons: bothSeasons,
   },
   {
     league: "ID",
     id: "BTR",
     name: "Bigetron by Vitality",
     ...bigetronLogo,
+    seasons: bothSeasons,
   },
   {
     league: "MCC",
@@ -78,24 +94,35 @@ export const TEAMS: LeagueTeam[] = [
     name: "CyberHero",
     logo: logo("ch_lightmode"),
     logoDark: logo("ch_darkmode"),
+    seasons: bothSeasons,
   },
   {
     league: "ID",
     id: "DEWA",
     name: "Dewa United Esports",
     logo: logo("dewa"),
+    seasons: bothSeasons,
   },
   {
     league: "ID",
     id: "EVOS",
     name: "EVOS Esports",
     logo: logo("evos"),
+    seasons: bothSeasons,
+  },
+  {
+    league: "MCC",
+    id: "FRZ",
+    name: "FORZE Esports",
+    logo: "",
+    seasons: [17],
   },
   {
     league: "ID",
     id: "GEEK",
     name: "Geek Fam ID",
     logo: logo("geek"),
+    seasons: bothSeasons,
   },
   {
     league: "MY",
@@ -103,6 +130,7 @@ export const TEAMS: LeagueTeam[] = [
     name: "Invictus Gaming",
     logo: logo("invictus"),
     logoDark: negatedLogo("invictus"),
+    seasons: bothSeasons,
   },
   {
     league: "MCC",
@@ -111,11 +139,19 @@ export const TEAMS: LeagueTeam[] = [
     logo: logo("level_up"),
   },
   {
+    league: "MCC",
+    id: "MAG",
+    name: "Magic",
+    logo: "",
+    seasons: [17],
+  },
+  {
     league: "ID",
     id: "NAVI",
     name: "Natus Vincere",
     logo: logo("navi_lightmode"),
     logoDark: logo("navi_darkmode"),
+    seasons: bothSeasons,
   },
   {
     league: "MCC",
@@ -130,6 +166,7 @@ export const TEAMS: LeagueTeam[] = [
     name: "ONIC Esports",
     logo: logo("onic_lightmode"),
     logoDark: logo("onic"),
+    seasons: bothSeasons,
   },
   {
     league: "PH",
@@ -137,6 +174,7 @@ export const TEAMS: LeagueTeam[] = [
     name: "ONIC Philippines",
     logo: logo("onph_lightmode"),
     logoDark: logo("onph"),
+    seasons: bothSeasons,
   },
   {
     league: "MCC",
@@ -150,12 +188,14 @@ export const TEAMS: LeagueTeam[] = [
     id: "RRQ",
     name: "RRQ Hoshi",
     ...rrqLogo,
+    seasons: bothSeasons,
   },
   {
     league: "MY",
     id: "RRQ",
     name: "RRQ Tora",
     ...rrqLogo,
+    seasons: bothSeasons,
   },
   {
     league: "MCC",
@@ -169,6 +209,7 @@ export const TEAMS: LeagueTeam[] = [
     id: "SRG",
     name: "Selangor Red Giant",
     logo: logo("srg"),
+    seasons: bothSeasons,
   },
   {
     league: "PH",
@@ -176,36 +217,42 @@ export const TEAMS: LeagueTeam[] = [
     name: "Smart Omega",
     logo: logo("omega_lightmode"),
     logoDark: logo("omega_darkmode"),
+    seasons: bothSeasons,
   },
   {
     league: "PH",
     id: "FLCN",
     name: "Team Falcons PH",
     logo: logo("falcons"),
+    seasons: bothSeasons,
   },
   {
     league: "MY",
     id: "FL",
     name: "Team Flash",
     logo: logo("flash"),
+    seasons: bothSeasons,
   },
   {
     league: "ID",
     id: "TLID",
     name: "Team Liquid ID",
     ...liquidLogo,
+    seasons: bothSeasons,
   },
   {
     league: "PH",
     id: "TLPH",
     name: "Team Liquid PH",
     ...liquidLogo,
+    seasons: bothSeasons,
   },
   {
     league: "MY",
     id: "TR",
     name: "Team Rey",
     logo: logo("tr"),
+    seasons: bothSeasons,
   },
   {
     league: "MCC",
@@ -213,6 +260,7 @@ export const TEAMS: LeagueTeam[] = [
     name: "Team Spirit",
     logo: logo("ts_lightmode"),
     logoDark: logo("ts_darkmode"),
+    seasons: bothSeasons,
   },
   {
     league: "MY",
@@ -220,6 +268,7 @@ export const TEAMS: LeagueTeam[] = [
     name: "Team Vamos",
     logo: logo("vamos_lightmode"),
     logoDark: logo("vamos_darkmode"),
+    seasons: bothSeasons,
   },
   {
     league: "MCC",
@@ -227,24 +276,72 @@ export const TEAMS: LeagueTeam[] = [
     name: "Team Yandex",
     logo: logo("team_yandex_lightmode"),
     logoDark: logo("team_yandex_darkmode"),
+    seasons: bothSeasons,
   },
   {
     league: "PH",
     id: "TNC",
     name: "TNC Pro Team",
     logo: logo("tnc"),
+    seasons: bothSeasons,
   },
   {
     league: "PH",
     id: "TWIS",
     name: "Twisted Minds PH",
     logo: paddedLogo("twisted", 93),
+    seasons: bothSeasons,
+  },
+  {
+    league: "MCC",
+    id: "VP",
+    name: "Virtus.pro",
+    logo: "",
+    seasons: [17],
+  },
+  {
+    league: "MCC",
+    id: "VRSO",
+    name: "Verso Time",
+    logo: "",
+    seasons: [17],
   },
 ]
 
-export const TEAMS_BY_LEAGUE: Record<LeagueId, Team[]> = {
-  ID: TEAMS.filter((team) => team.league === "ID"),
-  PH: TEAMS.filter((team) => team.league === "PH"),
-  MY: TEAMS.filter((team) => team.league === "MY"),
-  MCC: TEAMS.filter((team) => team.league === "MCC"),
+const toTeam = ({ id, name, logo, logoDark }: LeagueTeam): Team => ({
+  id,
+  name,
+  logo,
+  logoDark,
+})
+
+const teamSeasons = (team: LeagueTeam): number[] => team.seasons ?? [18]
+
+const teamsByLeagueSeason = new Map<string, Team[]>()
+for (const team of TEAMS) {
+  for (const season of teamSeasons(team)) {
+    const key = `${team.league}:${season}`
+    const list = teamsByLeagueSeason.get(key) ?? []
+    list.push(toTeam(team))
+    teamsByLeagueSeason.set(key, list)
+  }
 }
+
+/** Default (current season) teams per league, kept for static consumers. */
+export const TEAMS_BY_LEAGUE: Record<LeagueId, Team[]> = {
+  ID: TEAMS.filter(
+    (team) => team.league === "ID" && teamSeasons(team).includes(18)
+  ).map(toTeam),
+  PH: TEAMS.filter(
+    (team) => team.league === "PH" && teamSeasons(team).includes(18)
+  ).map(toTeam),
+  MY: TEAMS.filter(
+    (team) => team.league === "MY" && teamSeasons(team).includes(18)
+  ).map(toTeam),
+  MCC: TEAMS.filter(
+    (team) => team.league === "MCC" && teamSeasons(team).includes(18)
+  ).map(toTeam),
+}
+
+export const getTeamsForLeague = (leagueId: string, season: number): Team[] =>
+  teamsByLeagueSeason.get(`${leagueId}:${season}`) ?? []

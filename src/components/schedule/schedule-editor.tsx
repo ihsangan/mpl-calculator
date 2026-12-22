@@ -148,6 +148,7 @@ const validateImport = (
 
 interface ScheduleEditorProps {
   leagueId: string
+  season: number
   matches: Match[]
   teams: Team[]
   selectedWeek: number | "ALL"
@@ -176,6 +177,7 @@ interface ScheduleEditorProps {
 
 export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
   leagueId,
+  season,
   matches,
   teams,
   selectedWeek,
@@ -207,6 +209,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
   const [importMismatch, setImportMismatch] = useState<{
     data: ExportData
     fileLeague: string
+    fileSeason?: number
   } | null>(null)
   const [syncDialogOpen, setSyncDialogOpen] = useState(false)
 
@@ -239,6 +242,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
   const handleSaveAsJSON = () => {
     const dataToSave: ExportData = {
       leagueId,
+      season,
       matches: sortMatchesById(matches),
       selectedWeek,
       timestamp: new Date().toISOString(),
@@ -249,7 +253,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = `mpl-${leagueId.toLowerCase()}-matches-${Date.now()}.json`
+    link.download = `mpl-${leagueId.toLowerCase()}-s${season}-matches-${Date.now()}.json`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -278,8 +282,16 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
         }
 
         const data = result.data
-        if (data.leagueId && data.leagueId !== leagueId) {
-          setImportMismatch({ data, fileLeague: data.leagueId })
+        const leagueMismatch = Boolean(
+          data.leagueId && data.leagueId !== leagueId
+        )
+        const seasonMismatch = Boolean(data.season && data.season !== season)
+        if (leagueMismatch || seasonMismatch) {
+          setImportMismatch({
+            data,
+            fileLeague: data.leagueId ?? leagueId,
+            fileSeason: data.season,
+          })
           return
         }
 
@@ -726,11 +738,14 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
       >
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Different league file</AlertDialogTitle>
+            <AlertDialogTitle>Different league or season file</AlertDialogTitle>
             <AlertDialogDescription>
-              This file is from league '{importMismatch?.fileLeague}', but the
-              current league is '{leagueId}'. Importing may cause mismatches. Do
-              you want to proceed?
+              This file is from league '{importMismatch?.fileLeague}'
+              {importMismatch?.fileSeason
+                ? ` season ${importMismatch.fileSeason}`
+                : ""}
+              , but the current selection is '{leagueId}' season {season}.
+              Importing may cause mismatches. Do you want to proceed?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

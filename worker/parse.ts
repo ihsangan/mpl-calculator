@@ -109,6 +109,38 @@ export const LEAGUES_CONFIG: Record<string, LeagueSourceConfig> = {
   },
 }
 
+/**
+ * Liquipedia page per season. Server-side season number is the MPL season;
+ * MCC is one behind (season 17 = MCC Season 7, season 18 = MCC Season 8).
+ */
+export const SEASON_SOURCES: Record<
+  number,
+  Record<string, LeagueSourceConfig>
+> = {
+  18: LEAGUES_CONFIG,
+  17: {
+    id: {
+      page: "MPL/Indonesia/Season_17/Regular_Season",
+      defaultLeagueName: "MPL Indonesia Season 17",
+    },
+    ph: {
+      page: "MPL/Philippines/Season_17/Regular_Season",
+      defaultLeagueName: "MPL Philippines Season 17",
+    },
+    my: {
+      page: "MPL/Malaysia/Season_17/Regular_Season",
+      defaultLeagueName: "MPL Malaysia Season 17",
+    },
+    mcc: {
+      page: "MLBB_Continental_Championships/Season_7/Regular_Season",
+      defaultLeagueName: "MCC Season 7",
+    },
+  },
+}
+
+export const SEASON_KEYS = [18, 17] as const
+export const DEFAULT_SEASON = 18
+
 /** League keys in display order, used for the API payload. */
 export const LEAGUE_KEYS = ["id", "ph", "my", "mcc"] as const
 
@@ -172,6 +204,18 @@ export const TEAM_MAP: Record<string, string> = {
   rune: "RUNE",
   omnix: "OMNX",
   omnx: "OMNX",
+
+  // --- CONTINENTAL (MCC S7) ---
+  "aura farmers": "AF",
+  af: "AF",
+  "forze esports": "FRZ",
+  frz: "FRZ",
+  magic: "MAG",
+  mag: "MAG",
+  "virtus.pro": "VP",
+  vp: "VP",
+  "verso time": "VRSO",
+  vrso: "VRSO",
 }
 
 /** Normalize a raw Liquipedia team name to a project team ID. */
@@ -369,10 +413,11 @@ function weekFromMatchId(id: string): number {
 export function buildSchedule(
   leagueKey: string,
   apiMatches: ApiMatch[],
-  existing: ExistingSchedule | null
+  existing: ExistingSchedule | null,
+  season: number = DEFAULT_SEASON
 ): ScheduleJson {
-  const config = LEAGUES_CONFIG[leagueKey]
-  if (!config) throw new Error(`Unknown league: ${leagueKey}`)
+  const config = SEASON_SOURCES[season]?.[leagueKey]
+  if (!config) throw new Error(`Unknown league/season: ${leagueKey}@${season}`)
 
   const parsedMatches = parseApiMatches(apiMatches)
   if (parsedMatches.length === 0) {

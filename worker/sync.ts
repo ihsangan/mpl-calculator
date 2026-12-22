@@ -1,8 +1,9 @@
 import { readExisting, replaceLeague } from "./db.ts"
 import {
+  DEFAULT_SEASON,
   DEFAULT_USER_AGENT,
   LEAGUE_KEYS,
-  LEAGUES_CONFIG,
+  SEASON_SOURCES,
   buildSchedule,
   fetchMatchesBatch,
   type ApiMatch,
@@ -22,7 +23,11 @@ export interface LeagueSyncResult {
  * league's rows. Each league is caught separately, so one failure leaves the
  * others (and that league's stored rows) untouched.
  */
-export async function syncAll(env: Env): Promise<{
+export async function syncAll(
+  env: Env,
+  season: number = DEFAULT_SEASON
+): Promise<{
+  season: number
   fetched: number
   results: LeagueSyncResult[]
 }> {
@@ -30,7 +35,12 @@ export async function syncAll(env: Env): Promise<{
     throw new Error("LIQUIPEDIA_API_KEY is not configured")
   }
 
-  const pageNames = LEAGUE_KEYS.map((key) => LEAGUES_CONFIG[key].page)
+  const sources = SEASON_SOURCES[season]
+  if (!sources) {
+    throw new Error(`Unknown season: ${season}`)
+  }
+
+  const pageNames = LEAGUE_KEYS.map((key) => sources[key].page)
   const allMatches = await fetchMatchesBatch(
     pageNames,
     env.LIQUIPEDIA_API_KEY,
@@ -47,12 +57,12 @@ export async function syncAll(env: Env): Promise<{
 
   const results: LeagueSyncResult[] = []
   for (const league of LEAGUE_KEYS) {
-    const pageKey = LEAGUES_CONFIG[league].page.replace(/ /g, "_").toLowerCase()
+    const pageKey = sources[league].page.replace(/ /g, "_").toLowerCase()
     try {
       const apiMatches = matchesByPage.get(pageKey) ?? []
-      const existing = await readExisting(env.DB, league)
-      const schedule = buildSchedule(league, apiMatches, existing)
-      await replaceLeague(env.DB, league, schedule)
+      const existing = await readExisting(env.DB, league, season)
+      const schedule = buildSchedule(league, apiMatches, existing, season)
+      await replaceLeague(env.DB, league, season, schedule)
       results.push({
         league,
         ok: true,
@@ -68,5 +78,5 @@ export async function syncAll(env: Env): Promise<{
     }
   }
 
-  return { fetched: allMatches.length, results }
+  return { season, fetched: allMatches.length, results }
 }

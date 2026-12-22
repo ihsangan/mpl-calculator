@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from "react"
 import { LEAGUES } from "./leagues"
+import { DEFAULT_SEASON, isValidSeason } from "./seasons"
+import { getTeamsForLeague } from "./teams"
 import type { LeagueConfig, Match, ScheduleJson } from "./types"
 import {
   calculateStandings,
@@ -37,15 +39,23 @@ const getLeagueFromUrl = (): string | null => {
   return slug && LEAGUES[slug] ? slug : null
 }
 
-// Restore the week the user last viewed for a league, falling back to that
-// league's current week. Shared by initial load, back/forward navigation, and
-// the league switcher so all three paths restore the same value instead of
+const getSeasonFromUrl = (): number | null => {
+  const raw = new URLSearchParams(window.location.search).get("season")
+  if (!raw) return null
+  const parsed = parseInt(raw, 10)
+  return isValidSeason(parsed) ? parsed : null
+}
+
+// Restore the week the user last viewed for a league/season, falling back to
+// that league's current week. Shared by initial load, back/forward navigation,
+// and the league switcher so all three paths restore the same value instead of
 // clobbering the saved week with currentWeek.
 const getSavedWeek = (
+  season: number,
   leagueId: string,
   currentWeek: number
 ): number | "ALL" => {
-  const saved = localStorage.getItem(`mpl-week-${leagueId}`)
+  const saved = localStorage.getItem(`mpl-week-${season}-${leagueId}`)
   if (saved === "ALL") return "ALL"
   const parsed = saved ? parseInt(saved, 10) : NaN
   if (!isNaN(parsed) && parsed >= 1) return parsed
@@ -61,7 +71,17 @@ export default function App() {
     return saved && LEAGUES[saved] ? saved : "ID"
   })
 
-  const { schedules, status, error, reload } = useSchedules()
+  const [selectedSeason, setSelectedSeason] = useState<number>(() => {
+    const fromUrl = getSeasonFromUrl()
+    if (fromUrl) return fromUrl
+
+    const saved = localStorage.getItem("mpl-season")
+    return saved !== null && isValidSeason(Number(saved))
+      ? Number(saved)
+      : DEFAULT_SEASON
+  })
+
+  const { schedules, status, error, reload } = useSchedules(selectedSeason)
 
   // Schedule fields fall back to empty values while the fetch is in flight so
   // the hooks below can be called unconditionally.
@@ -70,29 +90,32 @@ export default function App() {
     const schedule: ScheduleJson | undefined = schedules?.[selectedLeague]
     return {
       ...meta,
+      teams: getTeamsForLeague(meta.id, selectedSeason),
       leagueName: schedule?.LEAGUE_NAME ?? meta.name,
       currentWeek: schedule?.CURRENT_WEEK ?? 1,
       allMatches: schedule?.ALL_MATCHES ?? EMPTY_MATCHES,
     }
-  }, [selectedLeague, schedules])
+  }, [selectedLeague, selectedSeason, schedules])
 
   const [matches, setMatches] = useState<Match[]>([])
-  // Week is remembered per league, so switching leagues does not carry one
-  // league's week selection into another.
+  // Week is remembered per league/season, so switching does not carry one
+  // selection into another.
   const [selectedWeek, setSelectedWeek] = useState<number | "ALL">(() =>
-    getSavedWeek(selectedLeague, 1)
+    getSavedWeek(selectedSeason, selectedLeague, 1)
   )
 
-  // Adopt the baseline whenever a league's schedule arrives or the league
-  // changes. Tracked by array identity so an ordinary re-render (or a score
-  // edit) does not reset the user's what-if scenario.
+  // Adopt the baseline whenever a league's schedule arrives or the
+  // league/season changes. Tracked by array identity so an ordinary re-render
+  // (or a score edit) does not reset the user's what-if scenario.
   const appliedBaselineRef = useRef<Match[] | null>(null)
   useEffect(() => {
     if (appliedBaselineRef.current === currentLeague.allMatches) return
     appliedBaselineRef.current = currentLeague.allMatches
     setMatches(JSON.parse(JSON.stringify(currentLeague.allMatches)))
-    setSelectedWeek(getSavedWeek(selectedLeague, currentLeague.currentWeek))
-  }, [currentLeague, selectedLeague])
+    setSelectedWeek(
+      getSavedWeek(selectedSeason, selectedLeague, currentLeague.currentWeek)
+    )
+  }, [currentLeague, selectedLeague, selectedSeason])
 
   const [iterations, setIterations] = useState(() => {
     const params = new URLSearchParams(window.location.search)
@@ -147,8 +170,8 @@ export default function App() {
   })
 
   useEffect(() => {
-    const expectedPath = `/${selectedLeague.toLowerCase()}`
-    if (window.location.pathname !== expectedPath) {
+    const expectedPath = `/${selectedLeague.toLowerCase()}${selectedSeason === DEFAULT_SEASON ? "" : `?season=${selectedSeason}`}`
+    if (window.location.pathname + window.location.search !== expectedPath) {
       window.history.replaceState(null, "", expectedPath)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -198,6 +221,7 @@ export default function App() {
     resetSync,
   } = useLiquipediaSync({
     leagueId: selectedLeague,
+    season: selectedSeason,
     matches,
     hasScoreChanges,
     onUpdateMatches: setMatches,
@@ -207,20 +231,27 @@ export default function App() {
   // league switch can clear sync state that belongs to the old league.
   useEffect(() => {
     const handlePopState = () => {
-      const fromUrl = getLeagueFromUrl()
-      if (fromUrl && fromUrl !== selectedLeague) {
-        const league = LEAGUES[fromUrl]
+      const nextLeague = getLeagueFromUrl()
+      const nextSeason = getSeasonFromUrl() ?? selectedSeason
+      if (nextSeason !== selectedSeason) {
+        resetSync()
+        setSelectedSeason(nextSeason)
+      }
+      if (nextLeague && nextLeague !== selectedLeague) {
+        const league = LEAGUES[nextLeague]
         if (!league) return
         resetSync()
-        setSelectedLeague(fromUrl)
-        const schedule = schedules?.[fromUrl]
-        setSelectedWeek(getSavedWeek(fromUrl, schedule?.CURRENT_WEEK ?? 1))
+        setSelectedLeague(nextLeague)
+        const schedule = schedules?.[nextLeague]
+        setSelectedWeek(
+          getSavedWeek(nextSeason, nextLeague, schedule?.CURRENT_WEEK ?? 1)
+        )
       }
     }
 
     window.addEventListener("popstate", handlePopState)
     return () => window.removeEventListener("popstate", handlePopState)
-  }, [selectedLeague, resetSync, schedules])
+  }, [selectedLeague, selectedSeason, resetSync, schedules])
 
   const allMatchesUnplayed = useMemo(() => {
     return matches.every((m) => !isMatchPlayed(m))
@@ -231,8 +262,15 @@ export default function App() {
   }, [selectedLeague])
 
   useEffect(() => {
-    localStorage.setItem(`mpl-week-${selectedLeague}`, String(selectedWeek))
-  }, [selectedWeek, selectedLeague])
+    localStorage.setItem("mpl-season", String(selectedSeason))
+  }, [selectedSeason])
+
+  useEffect(() => {
+    localStorage.setItem(
+      `mpl-week-${selectedSeason}-${selectedLeague}`,
+      String(selectedWeek)
+    )
+  }, [selectedWeek, selectedLeague, selectedSeason])
 
   useEffect(() => {
     const updateTheme = () => {
@@ -251,6 +289,11 @@ export default function App() {
     return () => observer.disconnect()
   }, [theme])
 
+  const syncUrl = (leagueId: string, season: number) => {
+    const base = `/${leagueId.toLowerCase()}`
+    return season === DEFAULT_SEASON ? base : `${base}?season=${season}`
+  }
+
   const handleLeagueChange = (leagueId: string) => {
     const league = LEAGUES[leagueId]
     if (!league) return
@@ -259,10 +302,28 @@ export default function App() {
     // Restore this league's own saved week instead of snapping to currentWeek,
     // which would overwrite the saved value via the persistence effect.
     setSelectedWeek(
-      getSavedWeek(leagueId, schedules?.[leagueId]?.CURRENT_WEEK ?? 1)
+      getSavedWeek(
+        selectedSeason,
+        leagueId,
+        schedules?.[leagueId]?.CURRENT_WEEK ?? 1
+      )
     )
     // Push new URL so browser history tracks league switches
-    window.history.pushState(null, "", `/${leagueId.toLowerCase()}`)
+    window.history.pushState(null, "", syncUrl(leagueId, selectedSeason))
+  }
+
+  const handleSeasonChange = (season: number) => {
+    if (!isValidSeason(season) || season === selectedSeason) return
+    resetSync()
+    setSelectedSeason(season)
+    setSelectedWeek(
+      getSavedWeek(
+        season,
+        selectedLeague,
+        schedules?.[selectedLeague]?.CURRENT_WEEK ?? 1
+      )
+    )
+    window.history.pushState(null, "", syncUrl(selectedLeague, season))
   }
 
   const handleSimulate = () => {
@@ -349,6 +410,8 @@ export default function App() {
           leagueName={currentLeague.leagueName}
           selectedLeague={selectedLeague}
           onLeagueChange={handleLeagueChange}
+          selectedSeason={selectedSeason}
+          onSeasonChange={handleSeasonChange}
           isSyncing={isSyncing}
           autoSyncInterval={autoSyncInterval}
           lastSyncTime={lastSyncTime}
@@ -418,6 +481,7 @@ export default function App() {
 
               <ScheduleEditor
                 leagueId={selectedLeague}
+                season={selectedSeason}
                 matches={matches}
                 teams={currentLeague.teams}
                 selectedWeek={selectedWeek}
