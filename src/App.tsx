@@ -257,6 +257,10 @@ export default function App() {
     return matches.every((m) => !isMatchPlayed(m))
   }, [matches])
 
+  const hasUnplayedMatch = useMemo(() => {
+    return matches.some((m) => !isMatchPlayed(m))
+  }, [matches])
+
   useEffect(() => {
     localStorage.setItem("mpl-league", selectedLeague)
   }, [selectedLeague])
@@ -473,11 +477,13 @@ export default function App() {
             </div>
 
             <div className="space-y-6 xl:col-span-5">
-              <NextMatchCard
-                matches={matches}
-                teams={currentLeague.teams}
-                resolvedTheme={resolvedTheme}
-              />
+              {hasUnplayedMatch && (
+                <NextMatchCard
+                  matches={matches}
+                  teams={currentLeague.teams}
+                  resolvedTheme={resolvedTheme}
+                />
+              )}
 
               <ScheduleEditor
                 leagueId={selectedLeague}
