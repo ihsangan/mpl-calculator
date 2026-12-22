@@ -1,5 +1,11 @@
 import { getAllSchedules, getSchedule, getScheduleVersion } from "./db.ts"
-import { LEAGUE_KEYS, LiquipediaHttpError } from "./parse.ts"
+import {
+  DEFAULT_SEASON,
+  LEAGUE_KEYS,
+  LiquipediaHttpError,
+  SEASON_KEYS,
+  seasonFromSplit,
+} from "./parse.ts"
 import { syncAll } from "./sync.ts"
 import { fetchUnblockInfo } from "./unblock.ts"
 import type { Env } from "./env.ts"
@@ -69,6 +75,24 @@ function normalizeLeagueSlug(raw: string): string | null {
   return (LEAGUE_KEYS as readonly string[]).includes(slug) ? slug : null
 }
 
+/** `season` query: absent = current season, anything outside SEASON_KEYS = null. */
+function parseSeason(url: URL): number | null {
+  const raw = url.searchParams.get("season")
+  if (!raw) return DEFAULT_SEASON
+  const season = parseInt(raw, 10)
+  return (SEASON_KEYS as readonly number[]).includes(season) ? season : null
+}
+
+/**
+ * Sync uses `split` (`2026-1` / `2026-2`); `season=17` stays accepted so older
+ * callers do not break. Absent = current season; unknown = null.
+ */
+function parseSyncSeason(url: URL): number | null {
+  const split = url.searchParams.get("split")
+  if (split !== null) return seasonFromSplit(split)
+  return parseSeason(url)
+}
+
 async function handleApi(
   request: Request,
   env: Env,
@@ -82,17 +106,30 @@ async function handleApi(
 
   if (path === "/api/health") {
     const schedules = await getAllSchedules(env.DB)
-    return json({ ok: true, leagues: Object.keys(schedules).length })
+    return json({
+      ok: true,
+      leagues: Object.keys(schedules).length,
+      seasons: SEASON_KEYS,
+    })
   }
 
   if (path === "/api/schedule") {
     if (request.method !== "GET") {
       return json({ error: "Method not allowed" }, { status: 405 })
     }
+    const season = parseSeason(url)
+    if (season === null) {
+      return json(
+        { error: `Unknown season '${url.searchParams.get("season")}'` },
+        { status: 404 }
+      )
+    }
     return edgeCached(
-      new Request(`${url.origin}${path}?v=${await getScheduleVersion(env.DB)}`),
+      new Request(
+        `${url.origin}${path}?v=${await getScheduleVersion(env.DB)}&season=${season}`
+      ),
       ctx,
-      async () => json(await getAllSchedules(env.DB))
+      async () => json(await getAllSchedules(env.DB, season))
     )
   }
 
@@ -108,16 +145,23 @@ async function handleApi(
         { status: 404 }
       )
     }
+    const season = parseSeason(url)
+    if (season === null) {
+      return json(
+        { error: `Unknown season '${url.searchParams.get("season")}'` },
+        { status: 404 }
+      )
+    }
     return edgeCached(
       new Request(
-        `${url.origin}/api/schedule/${league}?v=${await getScheduleVersion(env.DB)}`
+        `${url.origin}/api/schedule/${league}?v=${await getScheduleVersion(env.DB)}&season=${season}`
       ),
       ctx,
       async () => {
-        const schedule = await getSchedule(env.DB, league)
+        const schedule = await getSchedule(env.DB, league, season)
         if (!schedule) {
           return json(
-            { error: `No schedule stored for '${league}'` },
+            { error: `No schedule stored for '${league}'@${season}` },
             { status: 404 }
           )
         }
@@ -154,8 +198,15 @@ async function handleApi(
       return json({ error: "Unauthorized" }, { status: 401 })
     }
 
+    const season = parseSyncSeason(url)
+    if (season === null) {
+      const raw =
+        url.searchParams.get("split") ?? url.searchParams.get("season")
+      return json({ error: `Unknown split/season '${raw}'` }, { status: 404 })
+    }
+
     try {
-      const result = await syncAll(env)
+      const result = await syncAll(env, season)
       const failed = result.results.filter((r) => !r.ok)
       return json(result, { status: failed.length === 0 ? 200 : 207 })
     } catch (error) {

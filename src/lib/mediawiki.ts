@@ -46,27 +46,44 @@ export interface LeagueWikiConfig {
 
 export const API_BASE_URL = "https://liquipedia.net/mobilelegends/api.php"
 
-export const LEAGUES_WIKI_CONFIG: Record<string, LeagueWikiConfig> = {
-  ID: {
-    id: "ID",
-    name: "Indonesia",
-    title: "MPL/Indonesia/Season_18/Regular_Season",
+const LEAGUE_WIKI_BASE: Record<string, Omit<LeagueWikiConfig, "title">> = {
+  ID: { id: "ID", name: "Indonesia" },
+  PH: { id: "PH", name: "Philippines" },
+  MY: { id: "MY", name: "Malaysia" },
+  MCC: { id: "MCC", name: "EECA" },
+}
+
+const WIKI_TITLES: Record<number, Record<string, string>> = {
+  18: {
+    ID: "MPL/Indonesia/Season_18/Regular_Season",
+    PH: "MPL/Philippines/Season_18/Regular_Season",
+    MY: "MPL/Malaysia/Season_18/Regular_Season",
+    MCC: "MLBB_Continental_Championships/Season_8/Regular_Season",
   },
-  PH: {
-    id: "PH",
-    name: "Philippines",
-    title: "MPL/Philippines/Season_18/Regular_Season",
+  17: {
+    ID: "MPL/Indonesia/Season_17/Regular_Season",
+    PH: "MPL/Philippines/Season_17/Regular_Season",
+    MY: "MPL/Malaysia/Season_17/Regular_Season",
+    MCC: "MLBB_Continental_Championships/Season_7/Regular_Season",
   },
-  MY: {
-    id: "MY",
-    name: "Malaysia",
-    title: "MPL/Malaysia/Season_18/Regular_Season",
-  },
-  MCC: {
-    id: "MCC",
-    name: "EECA",
-    title: "MLBB_Continental_Championships/Season_8/Regular_Season",
-  },
+}
+
+export const LEAGUES_WIKI_CONFIG: Record<string, LeagueWikiConfig> =
+  Object.fromEntries(
+    Object.entries(LEAGUE_WIKI_BASE).map(([id, base]) => [
+      id,
+      { ...base, title: WIKI_TITLES[18][id] },
+    ])
+  )
+
+export function getLeagueWikiConfig(
+  leagueId: string,
+  season: number
+): LeagueWikiConfig | undefined {
+  const id = leagueId.toUpperCase()
+  const base = LEAGUE_WIKI_BASE[id]
+  const title = WIKI_TITLES[season]?.[id]
+  return base && title ? { ...base, title } : undefined
 }
 
 export const TEAM_MAP: Record<string, string> = {
@@ -151,6 +168,18 @@ export const TEAM_MAP: Record<string, string> = {
   rune: "RUNE",
   omnix: "OMNX",
   omnx: "OMNX",
+
+  // --- CONTINENTAL (MCC S7) ---
+  "aura farmers": "AF",
+  af: "AF",
+  "forze esports": "FRZ",
+  frz: "FRZ",
+  magic: "MAG",
+  mag: "MAG",
+  "virtus.pro": "VP",
+  vp: "VP",
+  "verso time": "VRSO",
+  vrso: "VRSO",
 }
 
 export function normalizeTeam(name: string): string {
@@ -231,12 +260,12 @@ export function parseScheduleFromWikitext(wikitext: string): ParsedMatch[] {
 /** origin=* allows anonymous CORS from the browser. */
 export async function fetchMediaWikiLeague(
   leagueId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  season: number = 18
 ): Promise<MediaWikiSyncResult> {
-  const normalizedLeagueId = leagueId.toUpperCase()
-  const config = LEAGUES_WIKI_CONFIG[normalizedLeagueId]
+  const config = getLeagueWikiConfig(leagueId, season)
   if (!config) {
-    throw new Error(`Unsupported league ID: ${leagueId}`)
+    throw new Error(`Unsupported league ID or season: ${leagueId}@${season}`)
   }
 
   const encodedTitle = encodeURIComponent(config.title)

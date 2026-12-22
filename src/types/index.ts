@@ -62,6 +62,7 @@ export interface LeagueConfig extends LeagueMeta {
 
 export interface ExportData {
   leagueId: string
+  season?: number
   matches: Match[]
   selectedWeek: number | "ALL"
   timestamp: string

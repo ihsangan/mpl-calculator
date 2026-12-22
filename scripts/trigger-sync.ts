@@ -5,6 +5,8 @@
  * Env (from `.env` or the shell):
  *   SYNC_URL   base URL of the deployment, e.g. https://mpl.isan.eu.org
  *   SYNC_TOKEN bearer token matching the Worker's SYNC_TOKEN secret
+ *
+ * Optional argument: `--split=2026-1` (defaults to the current split).
  */
 
 // Native Node .env loading; absent in CI is fine.
@@ -43,7 +45,19 @@ async function main() {
     process.exit(1)
   }
 
-  const response = await fetch(`${baseUrl}/api/sync`, {
+  const splitArg = process.argv
+    .find((arg) => arg.startsWith("--split="))
+    ?.split("=")[1]
+  const syncUrl = new URL(`${baseUrl}/api/sync`)
+  if (splitArg) {
+    if (!/^\d{4}-\d+$/.test(splitArg)) {
+      console.error(`Error: invalid --split '${splitArg}'.`)
+      process.exit(1)
+    }
+    syncUrl.searchParams.set("split", splitArg)
+  }
+
+  const response = await fetch(syncUrl, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
   })
@@ -59,7 +73,10 @@ async function main() {
     process.exit(1)
   }
 
-  console.log(`Fetched ${body.fetched ?? 0} matches from Liquipedia`)
+  const seasonLabel = splitArg ? `split ${splitArg}` : "current split"
+  console.log(
+    `Fetched ${body.fetched ?? 0} matches from Liquipedia (${seasonLabel})`
+  )
   for (const league of body.results ?? []) {
     if (league.ok) {
       console.log(

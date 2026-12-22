@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { DEFAULT_SEASON } from "@/seasons"
 import type { ScheduleJson } from "@/types"
 
 export type SchedulesStatus = "loading" | "ready" | "error"
@@ -11,32 +12,50 @@ export interface UseSchedulesReturn {
   reload: () => void
 }
 
-/** Loads every league's schedule once from the Worker API; no polling. */
-export function useSchedules(): UseSchedulesReturn {
-  const [schedules, setSchedules] = useState<Record<
-    string,
-    ScheduleJson
-  > | null>(null)
-  const [status, setStatus] = useState<SchedulesStatus>("loading")
-  const [error, setError] = useState<string | null>(null)
+const scheduleUrl = (season: number) =>
+  season === DEFAULT_SEASON ? "/api/schedule" : `/api/schedule?season=${season}`
+
+/**
+ * Loads every league's schedule of one season from the Worker API; results are
+ * cached per season so switching back does not refetch.
+ */
+export function useSchedules(
+  season: number = DEFAULT_SEASON
+): UseSchedulesReturn {
+  const [cache, setCache] = useState<
+    Record<number, Record<string, ScheduleJson>>
+  >({})
+  const [errors, setErrors] = useState<Record<number, string>>({})
   const [attempt, setAttempt] = useState(0)
-  const abortRef = useRef<AbortController | null>(null)
+  const inflightRef = useRef<number | null>(null)
+  const cached = cache[season]
 
   const reload = useCallback(() => {
-    setStatus("loading")
-    setError(null)
+    setCache((prev) => {
+      const next = { ...prev }
+      delete next[season]
+      return next
+    })
+    setErrors((prev) => {
+      const next = { ...prev }
+      delete next[season]
+      return next
+    })
     setAttempt((n) => n + 1)
-  }, [])
+  }, [season])
 
   useEffect(() => {
+    if (cached) return
+    if (inflightRef.current === season) return
+
     const controller = new AbortController()
-    abortRef.current = controller
+    inflightRef.current = season
 
     const load = async () => {
       try {
-        // Same URL as the `<link rel="preload" as="fetch">` in `_headers`, so
-        // the browser reuses that response instead of fetching twice.
-        const response = await fetch("/api/schedule", {
+        // Same URL as `<link rel="preload" as="fetch">` in `_headers` for the
+        // default season, so the browser reuses that response.
+        const response = await fetch(scheduleUrl(season), {
           signal: controller.signal,
           headers: { Accept: "application/json" },
         })
@@ -45,20 +64,29 @@ export function useSchedules(): UseSchedulesReturn {
         }
         const data = (await response.json()) as Record<string, ScheduleJson>
         if (controller.signal.aborted) return
-        setSchedules(data)
-        setStatus("ready")
+        setCache((prev) => ({ ...prev, [season]: data }))
       } catch (err) {
         if (controller.signal.aborted) return
-        setError(err instanceof Error ? err.message : String(err))
-        setStatus("error")
+        const message = err instanceof Error ? err.message : String(err)
+        setErrors((prev) => ({ ...prev, [season]: message }))
+      } finally {
+        if (inflightRef.current === season) inflightRef.current = null
       }
     }
 
     void load()
-    return () => controller.abort()
-  }, [attempt])
+    return () => {
+      controller.abort()
+      if (inflightRef.current === season) inflightRef.current = null
+    }
+  }, [season, attempt, cached])
 
-  useEffect(() => () => abortRef.current?.abort(), [])
+  const error = cached ? null : (errors[season] ?? null)
 
-  return { schedules, status, error, reload }
+  return {
+    schedules: cached ?? null,
+    status: cached ? "ready" : error ? "error" : "loading",
+    error,
+    reload,
+  }
 }

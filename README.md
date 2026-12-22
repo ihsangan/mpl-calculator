@@ -183,11 +183,38 @@ npx --yes wrangler@4.171.1 secret put SYNC_TOKEN
 ### Manual Sync
 
 ```bash
-# Triggers POST /api/sync on SYNC_URL with SYNC_TOKEN
+# Triggers POST /api/sync on SYNC_URL with SYNC_TOKEN (current season)
 pnpm sync
+
+# Backfill/refresh a historical split (2026-1 = Season 17 / MCC Season 7)
+pnpm sync -- --split=2026-1
 ```
 
 Output lists each league's match count and detected current week.
+
+### Historical seasons
+
+Season 17 (MPL ID/PH/MY Season 17 + MCC Season 7) is stored beside the current
+Season 18 (MPL Season 18 + MCC Season 8). The server-side season number is the
+MPL season; MCC is one behind (17 = MCC S7, 18 = MCC S8).
+
+The UI has a season selector above the league selector, labelled **2026 Split 1**
+(season 17) and **2026 Split 2** (season 18); the choice persists in
+`localStorage["mpl-season"]` and is mirrored into `?season=17` in the URL for
+non-current seasons. All season reads default to 18, so existing callers keep
+working.
+
+Backfill a historical split against a deployed Worker with:
+
+```bash
+pnpm sync -- --split=2026-1
+```
+
+That calls `POST /api/sync?split=2026-1`; the Worker fetches the Season 17 /
+MCC Season 7 pages from Liquipedia and replaces the `(league, season)` rows in
+D1. Split slugs map `2026-1` -> season 17 and `2026-2` -> season 18; the sync
+route also still accepts `?season=17`, and omitting both syncs the current
+season. The cron only refreshes the current season.
 
 ### API
 
@@ -197,7 +224,12 @@ Output lists each league's match count and detected current week.
 | `GET`  | `/api/schedule/:league` | One league (`id`, `ph`, `my`, `mcc`)             |
 | `POST` | `/api/sync`             | Refresh from Liquipedia (Bearer `SYNC_TOKEN`)    |
 | `GET`  | `/api/unblock`          | Copy of Liquipedia's unblock page (`text/plain`) |
-| `GET`  | `/api/health`           | `{ ok, leagues }`                                |
+| `GET`  | `/api/health`           | `{ ok, leagues, seasons }`                       |
+
+`season=17` selects the historical season on schedule routes; `split=2026-1`
+(alias for `season=17` on `/api/sync`). Defaults to the current season (18);
+unknown values answer 404. The edge-cache key includes the season, so seasons
+never share an entry.
 
 `/api/schedules` (plural) is accepted as an alias of `/api/schedule` for older
 clients; both share one edge-cache entry.
