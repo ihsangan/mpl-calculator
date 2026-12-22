@@ -141,6 +141,24 @@ export const SEASON_SOURCES: Record<
 export const SEASON_KEYS = [18, 17] as const
 export const DEFAULT_SEASON = 18
 
+/** Split slug <-> internal season number (2026-1 = MPL S17/MCC S7). */
+export const SPLIT_BY_SEASON: Record<number, string> = {
+  17: "2026-1",
+  18: "2026-2",
+}
+const SEASON_BY_SPLIT: Record<string, number> = Object.fromEntries(
+  Object.entries(SPLIT_BY_SEASON).map(([season, split]) => [
+    split,
+    Number(season),
+  ])
+)
+
+/** Resolve `split=2026-1` to its season number, or null when unknown. */
+export function seasonFromSplit(raw: string | null): number | null {
+  if (!raw) return null
+  return SEASON_BY_SPLIT[raw.trim()] ?? null
+}
+
 /** League keys in display order, used for the API payload. */
 export const LEAGUE_KEYS = ["id", "ph", "my", "mcc"] as const
 

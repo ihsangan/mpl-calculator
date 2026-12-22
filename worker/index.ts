@@ -4,6 +4,7 @@ import {
   LEAGUE_KEYS,
   LiquipediaHttpError,
   SEASON_KEYS,
+  seasonFromSplit,
 } from "./parse.ts"
 import { syncAll } from "./sync.ts"
 import { fetchUnblockInfo } from "./unblock.ts"
@@ -80,6 +81,16 @@ function parseSeason(url: URL): number | null {
   if (!raw) return DEFAULT_SEASON
   const season = parseInt(raw, 10)
   return (SEASON_KEYS as readonly number[]).includes(season) ? season : null
+}
+
+/**
+ * Sync uses `split` (`2026-1` / `2026-2`); `season=17` stays accepted so older
+ * callers do not break. Absent = current season; unknown = null.
+ */
+function parseSyncSeason(url: URL): number | null {
+  const split = url.searchParams.get("split")
+  if (split !== null) return seasonFromSplit(split)
+  return parseSeason(url)
 }
 
 async function handleApi(
@@ -187,12 +198,11 @@ async function handleApi(
       return json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const season = parseSeason(url)
+    const season = parseSyncSeason(url)
     if (season === null) {
-      return json(
-        { error: `Unknown season '${url.searchParams.get("season")}'` },
-        { status: 404 }
-      )
+      const raw =
+        url.searchParams.get("split") ?? url.searchParams.get("season")
+      return json({ error: `Unknown split/season '${raw}'` }, { status: 404 })
     }
 
     try {

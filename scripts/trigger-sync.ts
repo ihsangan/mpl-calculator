@@ -6,7 +6,7 @@
  *   SYNC_URL   base URL of the deployment, e.g. https://mpl.isan.eu.org
  *   SYNC_TOKEN bearer token matching the Worker's SYNC_TOKEN secret
  *
- * Optional argument: `--season=17` (defaults to the current season).
+ * Optional argument: `--split=2026-1` (defaults to the current split).
  */
 
 // Native Node .env loading; absent in CI is fine.
@@ -45,16 +45,16 @@ async function main() {
     process.exit(1)
   }
 
-  const seasonArg = process.argv
-    .find((arg) => arg.startsWith("--season="))
+  const splitArg = process.argv
+    .find((arg) => arg.startsWith("--split="))
     ?.split("=")[1]
   const syncUrl = new URL(`${baseUrl}/api/sync`)
-  if (seasonArg) {
-    if (!/^\d+$/.test(seasonArg)) {
-      console.error(`Error: invalid --season '${seasonArg}'.`)
+  if (splitArg) {
+    if (!/^\d{4}-\d+$/.test(splitArg)) {
+      console.error(`Error: invalid --split '${splitArg}'.`)
       process.exit(1)
     }
-    syncUrl.searchParams.set("season", seasonArg)
+    syncUrl.searchParams.set("split", splitArg)
   }
 
   const response = await fetch(syncUrl, {
@@ -73,7 +73,7 @@ async function main() {
     process.exit(1)
   }
 
-  const seasonLabel = seasonArg ? `season ${seasonArg}` : "current season"
+  const seasonLabel = splitArg ? `split ${splitArg}` : "current split"
   console.log(
     `Fetched ${body.fetched ?? 0} matches from Liquipedia (${seasonLabel})`
   )
