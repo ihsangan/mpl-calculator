@@ -91,26 +91,6 @@ export const Header: React.FC<HeaderProps> = ({
 
         <div className="flex w-full max-w-md flex-wrap gap-2">
           <div className="min-w-0 flex-1">
-            <Select value={selectedLeague} onValueChange={onLeagueChange}>
-              <SelectTrigger
-                aria-label="Select league"
-                className="h-9 w-full text-sm font-semibold"
-              >
-                <SelectValue placeholder="Select league" />
-              </SelectTrigger>
-              <SelectContent>
-                {LEAGUE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    <span className="font-mono text-xs font-bold tracking-wider">
-                      {option.value}
-                    </span>
-                    <span>{option.label}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="min-w-0 flex-1">
             <Select
               value={String(selectedSeason)}
               onValueChange={(value) => onSeasonChange(Number(value))}
@@ -125,6 +105,26 @@ export const Header: React.FC<HeaderProps> = ({
                 {SEASONS.map((season) => (
                   <SelectItem key={season.id} value={String(season.id)}>
                     {season.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="min-w-0 flex-1">
+            <Select value={selectedLeague} onValueChange={onLeagueChange}>
+              <SelectTrigger
+                aria-label="Select league"
+                className="h-9 w-full text-sm font-semibold"
+              >
+                <SelectValue placeholder="Select league" />
+              </SelectTrigger>
+              <SelectContent>
+                {LEAGUE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    <span className="font-mono text-xs font-bold tracking-wider">
+                      {option.value}
+                    </span>
+                    <span>{option.label}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
